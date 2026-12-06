@@ -149,7 +149,6 @@ class FanpyCardEditor extends HTMLElement {
 
     const areas = hass.areas ? Object.entries(hass.areas) : [];
     const prefix = c.prefix || "";
-    const fanNum = c.fan_number || 1;
 
     // Build prefix mapping for area matching
     // prefix like "ventilador_salon" or "ventilador_bodega_2"
@@ -324,7 +323,7 @@ class FanpyCardEditor extends HTMLElement {
             <span class="field-label">${L("area")}</span>
             <select id="direct-name">
               <option value="">— ${L("select_area")} —</option>
-              ${areas.map(([id, a]) =>
+              ${areas.map(([, a]) =>
                 `<option value="${a.name.toUpperCase()}" ${a.name.toUpperCase() === (c.name || "") ? "selected" : ""}>${a.name}</option>`
               ).join("")}
             </select>

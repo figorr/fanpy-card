@@ -24,9 +24,11 @@ reviews:
     - path: "rollup.config.js"
       instructions: |
         Keep the build output as dist/fanpy-card.js and dist/fanpy-card-editor.js, with the same module format expected by Home Assistant.
+  # CodeRabbit third-party tools require the Essentials plan or above (paid).
+  # They are inert on the free open-source plan; linting runs in GitHub Actions.
   tools:
     eslint:
-      enabled: false   # enable after adding a root ESLint config
+      enabled: false
     gitleaks:
       enabled: true
 

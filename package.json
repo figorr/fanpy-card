@@ -8,7 +8,7 @@
     "clean": "rimraf dist",
     "build": "npm run clean && rollup -c",
     "watch": "rollup -c -w",
-    "lint": "eslint src/**/*.js",
+    "lint": "eslint \"src/**/*.js\"",
     "test": "echo \"No tests yet\" && exit 0"
   },
   "keywords": [
