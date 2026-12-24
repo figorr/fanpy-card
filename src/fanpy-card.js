@@ -3,328 +3,285 @@ import { t } from "./translations.js";
 
 const STYLE = `
   :host {
-    --fc-gap: 12px;
-    --fc-radius: 16px;
-    --fc-transition: 0.2s ease;
+    --fc-primary: var(--primary-color, #03a9f4);
+    --fc-amber: var(--amber-color, #ffc107);
+    --fc-text: var(--primary-text-color, #212121);
+    --fc-muted: var(--secondary-text-color, #727272);
+    --fc-off: var(--disabled-text-color, #9e9e9e);
+    --fc-line: var(--divider-color, rgba(0,0,0,0.12));
+    --fc-fill: color-mix(in srgb, var(--fc-text) 7%, transparent);
   }
   .fan-card {
-    background: var(--card-background-color, var(--ha-card-background, #fff));
-    border-radius: var(--fc-radius);
-    padding: 20px;
-    box-shadow: var(--ha-card-box-shadow, 0 2px 4px rgba(0,0,0,0.08));
-    border: 1px solid var(--ha-card-border-color, rgba(0,0,0,0.04));
-    transition: box-shadow var(--fc-transition);
-  }
-  @media (hover: hover) {
-    .fan-card:hover {
-      box-shadow: var(--ha-card-box-shadow-hover, 0 4px 12px rgba(0,0,0,0.12));
-    }
-  }
-  .header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 8px;
-  }
-  .header-left {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
-  }
-  .header-left ha-icon {
-    --mdc-icon-size: 28px;
-    color: var(--disabled-text-color, #9e9e9e);
-    transition: color 0.3s;
-  }
-  .fan-card:not(.power-off) .header-left ha-icon {
-    color: var(--primary-color, #03a9f4);
-  }
-  .room-name {
-    font-size: 15px;
-    font-weight: 600;
-    color: var(--primary-text-color, #212121);
-  }
-  .power-btn {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 10px 4px 4px;
-    border: 2px solid var(--disabled-text-color, #bdbdbd);
-    border-radius: 20px;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-    font-family: var(--paper-font-body_-_font-family, inherit);
-    background: transparent;
-    color: var(--disabled-text-color, #9e9e9e);
-    transition: all var(--fc-transition);
-    user-select: none;
-  }
-  @media (hover: hover) {
-    .power-btn:hover {
-      border-color: var(--primary-color, #03a9f4);
-      color: var(--primary-color, #03a9f4);
-      background: color-mix(in srgb, var(--primary-color, #03a9f4) 6%, transparent);
-    }
-  }
-  .power-btn.on {
-    border-color: var(--primary-color, #03a9f4);
-    color: var(--primary-color, #03a9f4);
-    background: color-mix(in srgb, var(--primary-color, #03a9f4) 10%, transparent);
-  }
-  @media (hover: hover) {
-    .power-btn.on:hover {
-      background: color-mix(in srgb, var(--primary-color, #03a9f4) 18%, transparent);
-    }
-  }
-  .toggle-track {
-    width: 30px;
-    height: 18px;
-    border-radius: 10px;
-    background: var(--disabled-text-color, #ccc);
-    position: relative;
-    flex-shrink: 0;
-    transition: background var(--fc-transition);
-  }
-  .power-btn.on .toggle-track {
-    background: var(--primary-color, #03a9f4);
-  }
-  .toggle-thumb {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 3px rgba(0,0,0,0.25);
-    transition: transform var(--fc-transition);
-  }
-  .power-btn.on .toggle-thumb {
-    transform: translateX(12px);
-  }
-  .ring-section {
-    position: relative;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    margin: 2px 0 4px;
-    padding: 4px 0;
-  }
-  .speed-ring {
-    width: 100%;
-    max-width: 260px;
-    aspect-ratio: 1;
-    cursor: pointer;
-    touch-action: none;
-  }
-  .speed-ring svg {
-    width: 100%;
-    height: 100%;
-    display: block;
-  }
-  .speed-ring .arc-bg {
-    stroke: var(--secondary-background-color, #f5f5f5);
-    stroke-linecap: round;
-    opacity: 0.45;
-  }
-  .speed-ring .arc-active {
-    stroke: var(--primary-color, #03a9f4);
-    stroke-linecap: butt;
-    transition: stroke-width var(--fc-transition);
-  }
-  .speed-ring .arc-active.arc-idle {
-    stroke: var(--disabled-text-color, #9e9e9e);
-    opacity: 0.2;
-  }
-  .speed-ring .arc-dot {
-    fill: #fff;
-    stroke: var(--primary-color, #03a9f4);
-    stroke-width: 2.5;
-  }
-  .speed-ring .arc-dot.arc-idle {
-    fill: var(--disabled-text-color, #9e9e9e);
-    stroke: var(--disabled-text-color, #9e9e9e);
-    opacity: 0.25;
-  }
-  .speed-ring .center-blades {
-    transform-origin: 50% 50%;
-  }
-  .speed-ring .center-blades.spin {
-    animation: fc-spin-ring var(--fc-spin-duration, 1.5s) linear infinite;
-  }
-  @keyframes fc-spin-ring {
-    from { transform: rotate(0deg); }
-    to { transform: rotate(360deg); }
-  }
-  .speed-ring .speed-num {
-    font-size: 30px;
-    font-weight: 700;
-    fill: var(--primary-color, #03a9f4);
-    text-anchor: middle;
-    dominant-baseline: central;
-  }
-  .speed-ring .speed-num.off {
-    fill: var(--secondary-text-color, #727272);
-  }
-  .speed-ring .speed-label-ring {
-    font-size: 8px;
-    font-weight: 600;
-    fill: var(--secondary-text-color, #727272);
-    text-anchor: middle;
-    dominant-baseline: central;
-    text-transform: uppercase;
-    letter-spacing: 1px;
-  }
-  .speed-status {
-    text-align: center;
-    font-size: 11px;
-    font-weight: 500;
-    color: var(--secondary-text-color, #727272);
-    margin-top: -10px;
-    letter-spacing: 0.3px;
-  }
-  .speed-status .on {
-    color: var(--primary-color, #03a9f4);
-  }
-  .row-label {
-    font-size: 9px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.8px;
-    color: var(--secondary-text-color, #727272);
-    margin-bottom: 6px;
-  }
-  .btn-row {
-    display: flex;
-    gap: 5px;
-    margin-bottom: 10px;
-  }
-  .btn-row:last-child {
-    margin-bottom: 0;
-  }
-  .ctrl {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-    padding: 8px 10px;
-    border: none;
-    border-radius: 8px;
-    cursor: pointer;
-    flex: 1;
-    min-width: 0;
-    background: var(--secondary-background-color, #f5f5f5);
-    color: var(--primary-text-color, #212121);
-    transition: all var(--fc-transition);
-    font-family: var(--paper-font-body_-_font-family, inherit);
-    font-size: 13px;
-    font-weight: 600;
-  }
-  @media (hover: hover) {
-    .ctrl:hover {
-      background: var(--primary-color, #03a9f4);
-      color: #fff;
-    }
-  }
-  .ctrl:active {
-    transform: scale(0.94);
-  }
-  .ctrl ha-icon {
-    --ha-icon-display: block;
-    --mdc-icon-size: 20px;
-    pointer-events: none;
-  }
-  .ctrl .lbl {
-    font-size: 12px;
-    font-weight: 600;
-    line-height: 1;
-    opacity: 0.85;
-    pointer-events: none;
-  }
-  .ctrl.speed-selected.speed-active {
-    background: var(--primary-color, #03a9f4);
-    color: #fff;
-  }
-  .power-off .ctrl.speed-selected {
-    background: var(--secondary-background-color, #f5f5f5);
-    color: var(--primary-text-color, #212121);
-    box-shadow: inset 0 0 0 2px var(--primary-color, #03a9f4);
-  }
-  .ctrl.luz-active {
-    background: #ffd54f;
-    color: #333;
-  }
-  .light-section {
-    margin-top: 6px;
-    padding-top: 10px;
-    border-top: 1px solid var(--divider-color, rgba(0,0,0,0.06));
-  }
-  .timer-row {
-    display: flex;
-    gap: 6px;
-  }
-  .timer-btn {
-    flex: 1;
-    padding: 7px 0;
-    border: 1px solid var(--divider-color, rgba(0,0,0,0.12));
-    border-radius: 8px;
-    cursor: pointer;
-    font-size: 12px;
-    font-weight: 600;
-    font-family: var(--paper-font-body_-_font-family, inherit);
-    background: var(--secondary-background-color, #f5f5f5);
-    color: var(--primary-text-color, #212121);
-    transition: all var(--fc-transition);
-    text-align: center;
-  }
-  @media (hover: hover) {
-    .timer-btn:hover {
-      border-color: var(--primary-color, #03a9f4);
-      color: var(--primary-color, #03a9f4);
-      background: color-mix(in srgb, var(--primary-color, #03a9f4) 6%, transparent);
-    }
-  }
-  .timer-btn.luz-active {
-    background: var(--primary-color, #03a9f4);
-    color: #fff;
-    border-color: var(--primary-color, #03a9f4);
-  }
-  .timer-btn:active {
-    transform: scale(0.94);
-  }
-  .power-off .timer-btn {
-    opacity: 0.35;
-    cursor: default;
-    pointer-events: none;
-  }
-  .timer-section {
-    margin-top: 6px;
-    padding-top: 10px;
-    border-top: 1px solid var(--divider-color, rgba(0,0,0,0.06));
-  }
-  .section-divider {
-    height: 1px;
-    background: var(--divider-color, rgba(0,0,0,0.06));
-    margin: 6px 0 10px;
+    gap: 10px;
+    padding: 12px;
+    color: var(--fc-text);
+    background: var(--ha-card-background, var(--card-background-color, #fff));
+    border: var(--ha-card-border-width, 1px) solid var(--ha-card-border-color, var(--fc-line));
+    border-radius: var(--ha-card-border-radius, 12px);
+    box-shadow: var(--ha-card-box-shadow, none);
   }
   button,
+  summary,
   .speed-ring,
   [data-more-info] {
     -webkit-tap-highlight-color: transparent;
   }
+  button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    user-select: none;
+  }
+  @media (hover: hover) {
+    button:hover {
+      filter: brightness(0.93);
+    }
+  }
+  button:active {
+    transform: scale(0.96);
+  }
+  ha-icon {
+    display: flex;
+    pointer-events: none;
+  }
+  .tile {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .more {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    cursor: pointer;
+  }
+  .shape {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--fc-fill);
+    color: var(--fc-off);
+    --mdc-icon-size: 22px;
+  }
+  .fan-card:not(.power-off) .shape.fan {
+    background: color-mix(in srgb, var(--fc-primary) 18%, transparent);
+    color: var(--fc-primary);
+  }
+  .shape.fan.spin ha-icon {
+    animation: fc-spin var(--fc-spin-duration, 1.5s) linear infinite;
+  }
+  .shape.lit {
+    background: color-mix(in srgb, var(--fc-amber) 22%, transparent);
+    color: var(--fc-amber);
+  }
+  .info {
+    min-width: 0;
+  }
+  .name {
+    overflow: hidden;
+    font-size: 14px;
+    font-weight: 500;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .state {
+    font-size: 12px;
+    color: var(--fc-muted);
+  }
+  .power {
+    flex: none;
+    width: 44px;
+    height: 40px;
+    border-radius: 12px;
+    background: var(--fc-fill);
+    color: var(--fc-muted);
+    --mdc-icon-size: 22px;
+  }
+  .power.active {
+    background: var(--fc-primary);
+    color: #fff;
+  }
+  .power.light.active {
+    background: var(--fc-amber);
+    color: #222;
+  }
+  .seg {
+    display: flex;
+    gap: 2px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--fc-fill);
+  }
+  .seg button {
+    flex: 1;
+    height: 36px;
+    border-radius: 10px;
+    --mdc-icon-size: 18px;
+  }
+  .seg button.sel {
+    background: var(--fc-primary);
+    color: #fff;
+  }
+  .power-off .seg button.sel {
+    background: transparent;
+    box-shadow: inset 0 0 0 2px var(--fc-primary);
+    color: var(--fc-primary);
+  }
+  .speed-ring {
+    width: 100%;
+    max-width: 230px;
+    margin: 0 auto;
+    cursor: pointer;
+    touch-action: none;
+  }
+  .speed-ring svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    fill: none;
+  }
+  .speed-ring .arc-bg,
+  .speed-ring .arc-active {
+    stroke-width: 22;
+    stroke-linecap: round;
+  }
+  .speed-ring .arc-bg {
+    stroke: var(--fc-fill);
+  }
+  .speed-ring .arc-active {
+    stroke: var(--fc-primary);
+  }
+  .speed-ring .arc-dot {
+    fill: #fff;
+    stroke: var(--fc-primary);
+    stroke-width: 3;
+  }
+  .speed-ring .center-blades {
+    fill: var(--fc-primary);
+    opacity: 0.55;
+    transform-origin: 160px 160px;
+  }
+  .speed-ring .center-blades.spin {
+    animation: fc-spin var(--fc-spin-duration, 1.5s) linear infinite;
+  }
+  .speed-ring text {
+    fill: var(--fc-primary);
+    font-weight: 700;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+  .speed-ring .speed-num {
+    font-size: 38px;
+  }
+  .speed-ring .speed-label-ring {
+    font-size: 13px;
+    text-transform: uppercase;
+  }
+  .power-off .speed-ring:not(.preview) .arc-active {
+    stroke: var(--fc-off);
+    opacity: 0.35;
+  }
+  .power-off .speed-ring:not(.preview) .arc-dot {
+    stroke: var(--fc-off);
+  }
+  .power-off .speed-ring:not(.preview) .center-blades {
+    fill: var(--fc-off);
+    opacity: 0.25;
+  }
+  .power-off .speed-ring:not(.preview) text {
+    fill: var(--fc-muted);
+  }
+  @keyframes fc-spin {
+    to { transform: rotate(360deg); }
+  }
+  .block {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid var(--fc-line);
+  }
+  .label {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fc-muted);
+    --mdc-icon-size: 18px;
+  }
+  .chips {
+    display: flex;
+    gap: 6px;
+  }
+  .chips button {
+    flex: 1;
+    height: 32px;
+    border-radius: 16px;
+    background: var(--fc-fill);
+    font-size: 12px;
+  }
+  .chips button span {
+    overflow: hidden;
+    padding: 0 6px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .chips button.sel {
+    background: var(--fc-primary);
+    color: #fff;
+  }
+  .power-off .chips button {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+  summary {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--fc-muted);
+    list-style: none;
+    cursor: pointer;
+    --mdc-icon-size: 16px;
+  }
+  summary::-webkit-details-marker {
+    display: none;
+  }
+  details .chips {
+    margin-top: 8px;
+  }
+  details .chips button {
+    height: 34px;
+    border-radius: 10px;
+  }
+  .power-off details .chips button {
+    opacity: 1;
+    pointer-events: auto;
+  }
   .empty-state {
     padding: 32px;
     text-align: center;
-    color: var(--secondary-text-color, #727272);
+    color: var(--fc-muted);
     font-size: 14px;
   }
 `;
-
-// Blades are inside _buildRingSVG
 
 // Updates the existing DOM to match `next`, keeping the nodes that did not
 // change so taps, pointer capture and animations survive a re-render.
@@ -338,7 +295,8 @@ function patchChildren(current, next) {
       current.replaceChild(node, old);
     } else if (node.nodeType === Node.ELEMENT_NODE) {
       for (const { name } of Array.from(old.attributes)) {
-        if (!node.hasAttribute(name)) old.removeAttribute(name);
+        const userState = name === "open" && old.nodeName === "DETAILS";
+        if (!node.hasAttribute(name) && !userState) old.removeAttribute(name);
       }
       for (const { name, value } of Array.from(node.attributes)) {
         if (old.getAttribute(name) !== value) old.setAttribute(name, value);
@@ -359,7 +317,6 @@ class FanpyCard extends HTMLElement {
     this.attachShadow({ mode: "open" });
     this._config = {};
     this._hass = null;
-    this._timerCancelPending = new Set();
     this._renderedSignature = null;
     this._dragging = false;
     this._boundRings = new WeakSet();
@@ -392,14 +349,8 @@ class FanpyCard extends HTMLElement {
       const n = this._numTimers();
       for (let i = 1; i <= n; i++) {
         const e = this._timerEntity(i);
-        const ps = prevHass.states?.[e]?.state;
-        const cs = hass.states?.[e]?.state;
-        if (ps === "active" && cs === "idle") {
-          if (this._timerCancelPending.has(e)) {
-            this._timerCancelPending.delete(e);
-          } else {
-            this._autoPowerOff();
-          }
+        if (this._timerFinished(prevHass.states?.[e], hass.states?.[e])) {
+          this._autoPowerOff();
         }
       }
     }
@@ -526,14 +477,6 @@ class FanpyCard extends HTMLElement {
         const on = isDirect
           ? this._state(config.entity_fan) === "on"
           : this._state(this._mapEntity("power_state")) === "on";
-        if (on && config.has_timer !== false) {
-          for (let i = 1; i <= 3; i++) {
-            const te = this._timerEntity(i);
-            if (this._hass?.states?.[te]?.state === "active") {
-              this._timerCancelPending.add(te);
-            }
-          }
-        }
         if (isDirect) {
           p = this._callService("switch", on ? "turn_off" : "turn_on", { entity_id: config.entity_fan });
         } else if (isFanpy) {
@@ -598,14 +541,14 @@ class FanpyCard extends HTMLElement {
         if (pow !== "on") return;
         const te = this._timerEntity(data);
         if (this._timerRunning(data)) {
-          this._timerCancelPending.add(te);
+          // Pressing the running timer again means "switch off now".
           this._callService("timer", "cancel", { entity_id: te });
+          this._autoPowerOff();
           return;
         }
         for (let i = 1; i <= 3; i++) {
           if (i !== parseInt(data) && this._timerRunning(i)) {
             const ot = this._timerEntity(i);
-            this._timerCancelPending.add(ot);
             this._callService("timer", "cancel", { entity_id: ot });
           }
         }
@@ -627,7 +570,23 @@ class FanpyCard extends HTMLElement {
   }
 
   _timerEntity(timerNum) {
-    return this._config[`timer${timerNum}_entity`] || `timer.timer_${this._config.prefix || `ventilador_${this._slugify(this._config.name)}`}_${timerNum}`;
+    const configured = this._config[`timer${timerNum}_entity`];
+    if (configured) return configured;
+    const prefix = this._config.prefix || `ventilador_${this._slugify(this._config.name)}`;
+    const entity = `timer.${prefix}_timer_${timerNum}`;
+    const legacy = `timer.timer_${prefix}_${timerNum}`;
+    const states = this._hass?.states;
+    return !states?.[entity] && states?.[legacy] ? legacy : entity;
+  }
+
+  // A cancelled timer also goes from active to idle, so only one that reached
+  // its end time counts. Old transitions seen by a view that was in the
+  // background are ignored.
+  _timerFinished(previous, current) {
+    if (previous?.state !== "active" || current?.state !== "idle") return false;
+    const end = Date.parse(previous.attributes?.finishes_at);
+    const changed = Date.parse(current.last_changed);
+    return changed >= end - 1000 && Date.now() - changed < 60000;
   }
 
   _timerRunning(timerNum) {
@@ -636,6 +595,8 @@ class FanpyCard extends HTMLElement {
   }
 
   _autoPowerOff() {
+    // The integration may already have turned it off.
+    if (this._state(this._mapEntity("power_state")) !== "on") return;
     const config = this._config;
     const mode = this._mode();
     const isFanpy = mode.startsWith("fanpy");
@@ -650,11 +611,6 @@ class FanpyCard extends HTMLElement {
     }
   }
 
-  _getActiveSpeed() {
-    const vel = this._state(this._mapEntity("speed_state"));
-    return vel ? parseInt(vel, 10) || null : null;
-  }
-
   _slugify(text) {
     if (!text) return "";
     return text.toLowerCase()
@@ -663,62 +619,36 @@ class FanpyCard extends HTMLElement {
       .replace(/^_|_$/g, "");
   }
 
+  _ringArc(from, to) {
+    const point = (deg) => `${160 + 135 * Math.cos(deg * Math.PI / 180)} ${160 + 135 * Math.sin(deg * Math.PI / 180)}`;
+    return `M ${point(from)} A 135 135 0 ${to - from > 180 ? 1 : 0} 1 ${point(to)}`;
+  }
+
+  _ringDot(deg) {
+    return [160 + 135 * Math.cos(deg * Math.PI / 180), 160 + 135 * Math.sin(deg * Math.PI / 180)];
+  }
+
+  _spinDuration(numVel, speed) {
+    return numVel <= 1 ? 1.3 : Math.max(0.6, 2.4 - speed * 0.3 * 6 / numVel);
+  }
+
   _buildRingSVG(numVel, activeVel, isOn, hasAnim) {
-    const CX = 160, CY = 160, R = 145, SW = 24;
-    const MAX = 270, ROT = 135;
-    const toRad = (d) => d * Math.PI / 180;
-
-    const arc = (cx, cy, r, s, e) => {
-      const sr = toRad(s), er = toRad(e);
-      const sx = cx + r * Math.cos(sr), sy = cy + r * Math.sin(sr);
-      const ex = cx + r * Math.cos(er), ey = cy + r * Math.sin(er);
-      const la = Math.abs(e - s) > 180 ? 1 : 0;
-      return `M ${sx} ${sy} A ${r} ${r} 0 ${la} 1 ${ex} ${ey}`;
-    };
-
-    const bgArc = arc(0, 0, R, 0, MAX);
-    let prop = 0;
-    if (isOn) {
-      if (numVel > 1) {
-        prop = Math.max(0, Math.min(1, activeVel / numVel));
-      } else {
-        prop = 1;
-      }
-    }
-    const actDeg = prop * MAX;
-    const actArc = actDeg > 0 ? arc(0, 0, R, 0, actDeg) : "";
-
-    const dRad = toRad(ROT + actDeg);
-    const dx = CX + R * Math.cos(dRad);
-    const dy = CY + R * Math.sin(dRad);
-
-    const spinDur = numVel <= 1 ? 1.3 : Math.max(0.6, 2.5 - activeVel * (0.3 * 6 / numVel));
-    const blade = "M160,66 C182,66 192,108 186,138 C180,162 160,182 160,182 C160,182 140,162 134,138 C128,108 138,66 160,66 Z";
-    const dotR = SW / 2 - 2;
     const showText = numVel > 1;
+    const end = 135 + 270 * (showText ? activeVel / numVel : 1);
+    const [x, y] = this._ringDot(end);
+    const blade = "M160,94 C175,94 184,114 179,134 C175,151 160,162 160,162 C160,162 146,147 141,128 C137,108 145,94 160,94 Z";
 
-    return `<svg viewBox="0 0 320 320">
-      <defs>
-        <linearGradient id="fc-blade" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#2196f3"/>
-          <stop offset="100%" stop-color="#00bcd4"/>
-        </linearGradient>
-      </defs>
-      <g transform="translate(${CX} ${CY}) rotate(${ROT})">
-        <path d="${bgArc}" class="arc-bg" stroke-width="${SW}" fill="none"/>
-        <path d="${actArc || "M 0 0"}" class="arc-active${isOn ? "" : " arc-idle"}" stroke-width="${SW}" fill="none"/>
-      </g>
-      <circle cx="${dx}" cy="${dy}" r="${dotR}" class="arc-dot${isOn ? "" : " arc-idle"}"/>
-      <g class="center-blades${isOn && hasAnim ? " spin" : ""}" style="--fc-spin-duration: ${spinDur}s">
-        <path d="${blade}" fill="url(#fc-blade)" opacity="${isOn ? "0.7" : "0.2"}"/>
-        <path d="${blade}" fill="url(#fc-blade)" opacity="${isOn ? "0.7" : "0.2"}" transform="rotate(120 160 160)"/>
-        <path d="${blade}" fill="url(#fc-blade)" opacity="${isOn ? "0.7" : "0.2"}" transform="rotate(240 160 160)"/>
-        <circle cx="160" cy="160" r="6" fill="#0d47a1" opacity="${isOn ? "1" : "0.3"}"/>
-        <circle cx="160" cy="160" r="8" fill="none" stroke="#fff" stroke-width="1.5" opacity="${isOn ? "0.7" : "0.2"}"/>
+    return `<svg viewBox="0 0 320 300">
+      <path class="arc-bg" d="${this._ringArc(135, 405)}"/>
+      <path class="arc-active" d="${this._ringArc(135, end)}"/>
+      <circle class="arc-dot" cx="${x}" cy="${y}" r="10"/>
+      <g class="center-blades${isOn && hasAnim ? " spin" : ""}">
+        ${[0, 120, 240].map((a) => `<path d="${blade}" transform="rotate(${a} 160 160)"/>`).join("")}
+        <circle cx="160" cy="160" r="7"/>
       </g>
       ${showText ? `
-      <text x="160" y="250" class="speed-num${isOn ? "" : " off"}">${activeVel}</text>
-      <text x="160" y="268" class="speed-label-ring">${t(this._hass, "velocidad")}</text>
+      <text x="160" y="246" class="speed-num">${activeVel}</text>
+      <text x="160" y="276" class="speed-label-ring">${t(this._hass, isOn ? "velocidad" : "off")}</text>
       ` : ""}
     </svg>`;
   }
@@ -750,146 +680,115 @@ class FanpyCard extends HTMLElement {
 
   _fanHTML() {
     const config = this._config;
+    const hass = this._hass;
+    const L = (key) => t(hass, key);
     const p = config.prefix || `ventilador_${this._slugify(config.name)}`;
 
-    const pow = this._state(this._mapEntity("power_state"));
-    const luz = this._state(this._mapEntity("light_state"));
-    const isOn = pow === "on";
-    const luzOn = luz === "on";
+    const isOn = this._state(this._mapEntity("power_state")) === "on";
+    const luzOn = this._state(this._mapEntity("light_state")) === "on";
 
-    const velEntity = this._hass?.states?.[this._mapEntity("speed_state")];
-    const velOptions = velEntity?.attributes?.options;
-    const vel = this._state(this._mapEntity("speed_state")) || "0";
-    const activeVel = parseInt(vel, 10);
-    const numVel = Array.isArray(velOptions) ? velOptions.length : 6;
+    const activeVel = parseInt(this._state(this._mapEntity("speed_state")) || "0", 10);
+    const numVel = this._numSpeeds();
     const showSpeed = numVel > 1;
+    const ringVel = Math.max(1, Math.min(activeVel || 1, numVel));
 
     const hasLight = config.has_light !== false;
     const hasTemp = hasLight && config.has_light_temperature !== false;
-    const hasTempFria = hasTemp && config.has_light_temperature_fria !== false;
-    const hasTempNeutra = hasTemp && config.has_light_temperature_neutra === true;
-    const hasTempCalida = hasTemp && config.has_light_temperature_calida !== false;
+    const temps = [
+      ["luz_fria", "fria", "mdi:snowflake", hasTemp && config.has_light_temperature_fria !== false],
+      ["luz_neutra", "neutra", "mdi:circle-half-full", hasTemp && config.has_light_temperature_neutra === true],
+      ["luz_calida", "calida", "mdi:white-balance-sunny", hasTemp && config.has_light_temperature_calida !== false],
+    ].filter((temp) => temp[3]);
     const hasInt = hasLight && config.has_light_intensity !== false;
     const canHaveResync = this._mode() === "fanpy_remote" || this._mode() === "fanpypro_remote" || this._mode() === "fanpypro_hybrid";
     const hasResync = canHaveResync && hasLight && config.has_light_resync !== false;
     const hasFanResync = canHaveResync && config.has_fan_resync !== false;
     const hasRing = config.has_ring !== false;
     const hasAnim = config.has_animation !== false;
-    const hasTimer = config.has_timer !== false;
-    const numTimers = this._numTimers();
+    const numTimers = config.has_timer !== false ? this._numTimers() : 0;
+
+    const state = [L(isOn ? "encendido" : "off")];
+    if (showSpeed && activeVel) state.push(`${L(isOn ? "velocidad" : "ultima_velocidad")} ${activeVel}`);
+
+    const defaultLabels = { 1: "1h", 2: "2h", 3: "4h" };
+    const timers = Array.from({ length: numTimers }, (_, i) => {
+      const n = i + 1;
+      return { n, running: this._timerRunning(n), label: config[`timer${n}_label`] || defaultLabels[n] || `${n}h` };
+    });
+    const running = timers.find((timer) => timer.running);
 
     return `
-      <div class="fan-card ${isOn ? "" : "power-off"}">
-        <div class="header">
-          <div class="header-left" data-more-info="power">
-            <ha-icon icon="mdi:fan"></ha-icon>
-            <span class="room-name">${config.name || p}</span>
+      <div class="fan-card ${isOn ? "" : "power-off"}" style="--fc-spin-duration: ${this._spinDuration(numVel, ringVel)}s">
+        <div class="tile">
+          <div class="more" data-more-info="power">
+            <div class="shape fan${isOn && hasAnim ? " spin" : ""}"><ha-icon icon="mdi:fan"></ha-icon></div>
+            <div class="info">
+              <div class="name">${config.name || p}</div>
+              <div class="state">${state.join(" · ")}</div>
+            </div>
           </div>
-          <button class="power-btn ${isOn ? "on" : "off"}" data-cmd="power">
-            <span class="toggle-track"><span class="toggle-thumb"></span></span>
-            <span>${isOn ? t(this._hass, "on") : t(this._hass, "off")}</span>
+          <button class="power${isOn ? " active" : ""}" data-cmd="power" aria-label="${L("ventilator")}">
+            <ha-icon icon="mdi:power"></ha-icon>
           </button>
         </div>
 
         ${hasRing ? `
-        <div class="ring-section">
-          <div class="speed-ring" data-cmd="ring">
-            ${this._buildRingSVG(numVel, Math.max(1, Math.min(activeVel || 1, numVel)), isOn, hasAnim)}
-          </div>
-          <div class="speed-status">${isOn ? (showSpeed ? `${t(this._hass, "velocidad")} <span class="on">${vel}/${numVel}</span>` : `<span class="on">${t(this._hass, "on")}</span>`) : t(this._hass, "off")}</div>
-        </div>
+        <div class="speed-ring" data-cmd="ring">${this._buildRingSVG(numVel, ringVel, isOn, hasAnim)}</div>
         ` : ""}
         ${showSpeed ? `
-        <div class="section-divider"></div>
-        <div class="row-label">${t(this._hass, "velocidad")}</div>
-        <div class="btn-row">
-          ${Array.from({ length: numVel }, (_, i) => {
-            const n = i + 1;
-            const sel = activeVel === n;
-            return `<button class="ctrl${sel ? " speed-selected" : ""}${sel && isOn ? " speed-active" : ""}" data-cmd="vel" data-val="${n}">
-              <span class="lbl">${n}</span>
-            </button>`;
-          }).join("")}
+        <div class="seg">
+          ${Array.from({ length: numVel }, (_, i) => `<button class="${activeVel === i + 1 ? "sel" : ""}" data-cmd="vel" data-val="${i + 1}">${i + 1}</button>`).join("")}
         </div>
         ` : ""}
 
         ${hasLight ? `
-        <div class="light-section">
-          <div class="row-label" data-more-info="luz">${t(this._hass, "luz")}</div>
-          <div class="btn-row">
-            <button class="ctrl ${luzOn ? "luz-active" : ""}" data-cmd="luz">
-              <ha-icon icon="mdi:lightbulb${luzOn ? "-outline" : ""}"></ha-icon>
-              <span class="lbl">${t(this._hass, "luz")}</span>
+        <div class="block">
+          <div class="tile">
+            <div class="more" data-more-info="luz">
+              <div class="shape${luzOn ? " lit" : ""}"><ha-icon icon="mdi:lightbulb"></ha-icon></div>
+              <div class="info">
+                <div class="name">${L("luz")}</div>
+                <div class="state">${L(luzOn ? "encendida" : "apagada")}</div>
+              </div>
+            </div>
+            <button class="power light${luzOn ? " active" : ""}" data-cmd="luz" aria-label="${L("luz")}">
+              <ha-icon icon="mdi:power"></ha-icon>
             </button>
           </div>
-
-          ${hasTemp ? `
-          <div class="row-label">${t(this._hass, "temperatura")}</div>
-          <div class="btn-row">
-            ${hasTempFria ? `
-            <button class="ctrl" data-cmd="luz_fria">
-              <ha-icon icon="mdi:snowflake"></ha-icon>
-              <span class="lbl">${t(this._hass, "fria")}</span>
-            </button>` : ""}
-            ${hasTempNeutra ? `
-            <button class="ctrl" data-cmd="luz_neutra">
-              <ha-icon icon="mdi:circle-half-full"></ha-icon>
-              <span class="lbl">${t(this._hass, "neutra")}</span>
-            </button>` : ""}
-            ${hasTempCalida ? `
-            <button class="ctrl" data-cmd="luz_calida">
-              <ha-icon icon="mdi:white-balance-sunny"></ha-icon>
-              <span class="lbl">${t(this._hass, "calida")}</span>
-            </button>` : ""}
+          ${temps.length ? `
+          <div class="seg">
+            ${temps.map(([cmd, key, icon]) => `<button data-cmd="${cmd}"><ha-icon icon="${icon}"></ha-icon><span>${L(key)}</span></button>`).join("")}
           </div>
           ` : ""}
-
           ${hasInt ? `
-          <div class="row-label">${t(this._hass, "intensidad")}</div>
-          <div class="btn-row">
-            <button class="ctrl" data-cmd="intensidad_baja">
-              <ha-icon icon="mdi:minus"></ha-icon>
-            </button>
-            <button class="ctrl" data-cmd="intensidad_alta">
-              <ha-icon icon="mdi:plus"></ha-icon>
-            </button>
-          </div>
-          ` : ""}
-
-          ${hasResync ? `
-          <div class="row-label">${t(this._hass, "resync")}</div>
-          <div class="btn-row">
-            <button class="ctrl" data-cmd="resync">
-              <ha-icon icon="mdi:sync"></ha-icon>
-              <span class="lbl">${t(this._hass, "resync")}</span>
-            </button>
+          <div class="seg">
+            <button data-cmd="intensidad_baja" aria-label="${L("int_menos")}"><ha-icon icon="mdi:minus"></ha-icon></button>
+            <button data-cmd="intensidad_alta" aria-label="${L("int_mas")}"><ha-icon icon="mdi:plus"></ha-icon></button>
           </div>
           ` : ""}
         </div>
         ` : ""}
 
-        ${hasFanResync ? `
-        <div class="section-divider"></div>
-        <div class="row-label">${t(this._hass, "resync_fan")}</div>
-        <div class="btn-row">
-          <button class="ctrl" data-cmd="resync_fan">
-            <ha-icon icon="mdi:sync"></ha-icon>
-            <span class="lbl">${t(this._hass, "resync_fan")}</span>
-          </button>
+        ${timers.length ? `
+        <div class="block">
+          <div class="label">
+            <ha-icon icon="mdi:timer-outline"></ha-icon>
+            <span>${running ? `${L("timer_activo")}: ${running.label}` : L("timer")}</span>
+          </div>
+          <div class="chips">
+            ${timers.map((timer) => `<button class="${timer.running ? "sel" : ""}" data-cmd="timer" data-val="${timer.n}"><span>${timer.label}</span></button>`).join("")}
+          </div>
         </div>
         ` : ""}
 
-        ${hasTimer && numTimers > 0 ? `
-        <div class="timer-section">
-          <div class="row-label">${t(this._hass, "timer")}</div>
-          <div class="timer-row">
-            ${Array.from({ length: numTimers }, (_, i) => {
-              const n = i + 1;
-              const defaultLabels = { 1: "1h", 2: "2h", 3: "4h" };
-              return `<button class="timer-btn${this._timerRunning(n) ? " luz-active" : ""}" data-cmd="timer" data-val="${n}">${config[`timer${n}_label`] || defaultLabels[n] || `${n}h`}</button>`;
-            }).join("")}
+        ${hasResync || hasFanResync ? `
+        <details class="block">
+          <summary><ha-icon icon="mdi:sync"></ha-icon><span>${L("desincronizado")}</span></summary>
+          <div class="chips">
+            ${hasResync ? `<button data-cmd="resync"><span>${L("corregir_luz")}</span></button>` : ""}
+            ${hasFanResync ? `<button data-cmd="resync_fan"><span>${L("corregir_ventilador")}</span></button>` : ""}
           </div>
-        </div>
+        </details>
         ` : ""}
       </div>`;
   }
@@ -930,88 +829,64 @@ class FanpyCard extends HTMLElement {
   }
 
   _initRingDrag(ring) {
-    const toRad = (d) => d * Math.PI / 180;
-
-    const arc = (cx, cy, r, s, e) => {
-      const sr = toRad(s), er = toRad(e);
-      return `M ${cx + r * Math.cos(sr)} ${cy + r * Math.sin(sr)} A ${r} ${r} 0 ${Math.abs(e - s) > 180 ? 1 : 0} 1 ${cx + r * Math.cos(er)} ${cy + r * Math.sin(er)}`;
-    };
-
     const getSpeed = (clientX, clientY) => {
       const nv = this._numSpeeds();
       if (nv <= 1) return -1;
       const rect = ring.getBoundingClientRect();
-      const cx = rect.left + rect.width / 2;
-      const cy = rect.top + rect.height / 2;
-      const dx = clientX - cx;
-      const dy = clientY - cy;
-      const dist = Math.sqrt(dx * dx + dy * dy);
+      // The viewBox is 320x300 with the ring centred at (160, 160).
       const maxR = rect.width / 2;
-      if (dist < maxR * 0.7 || dist > maxR) return -1;
-      let angle = Math.atan2(dy, dx) * 180 / Math.PI;
-      angle -= 135;
+      const dx = clientX - (rect.left + maxR);
+      const dy = clientY - (rect.top + maxR);
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      if (dist < maxR * 0.65 || dist > maxR) return -1;
+      let angle = Math.atan2(dy, dx) * 180 / Math.PI - 135;
       if (angle < 0) angle += 360;
-      angle = Math.min(270, Math.max(0, angle));
-      const seg = Math.round(angle / 270 * (nv - 1)) + 1;
-      return Math.max(1, Math.min(nv, seg));
+      // Past the end of the arc, snap to the nearest end.
+      if (angle > 315) angle = 0;
+      return Math.max(1, Math.min(nv, Math.round(Math.min(270, angle) / 270 * nv)));
     };
 
-    const updateRing = (targetVel) => {
-      const svg = ring.querySelector("svg");
-      if (!svg) return;
-      const activeArc = svg.querySelector(".arc-active");
-      const dot = svg.querySelector(".arc-dot");
-      const numEl = svg.querySelector(".speed-num");
-      if (!activeArc && !dot && !numEl) return;
-
-      const nv = this._numSpeeds();
-      const prop = Math.max(0, Math.min(1, (targetVel - 1) / (nv - 1)));
-      const actDeg = prop * 270;
-
-      if (activeArc) {
-        const p = actDeg > 0 ? arc(0, 0, 145, 0, actDeg) : "M 0 0";
-        activeArc.setAttribute("d", p);
-        activeArc.classList.remove("arc-idle");
-      }
-      if (dot) {
-        const dRad = toRad(135 + actDeg);
-        dot.setAttribute("cx", 160 + 145 * Math.cos(dRad));
-        dot.setAttribute("cy", 160 + 145 * Math.sin(dRad));
-        dot.classList.remove("arc-idle");
-      }
-      if (numEl) {
-        numEl.textContent = targetVel;
-        numEl.classList.remove("off");
+    const preview = (speed) => {
+      const end = 135 + 270 * speed / this._numSpeeds();
+      const [x, y] = this._ringDot(end);
+      ring.classList.add("preview");
+      ring.querySelector(".arc-active")?.setAttribute("d", this._ringArc(135, end));
+      ring.querySelector(".arc-dot")?.setAttribute("cx", x);
+      ring.querySelector(".arc-dot")?.setAttribute("cy", y);
+      const num = ring.querySelector(".speed-num");
+      if (num) num.textContent = speed;
+      const label = ring.querySelector(".speed-label-ring");
+      if (label) label.textContent = t(this._hass, "velocidad");
+      for (const button of this.shadowRoot.querySelectorAll("[data-cmd=vel]")) {
+        button.classList.toggle("sel", Number(button.dataset.val) === speed);
       }
     };
 
-    let dragData = null;
+    let dragging = false;
 
     ring.addEventListener("pointerdown", (e) => {
       const vel = getSpeed(e.clientX, e.clientY);
       if (vel < 0) return;
       ring.setPointerCapture(e.pointerId);
-      dragData = { restore: this._getActiveSpeed() || 1 };
+      dragging = true;
       this._dragging = true;
-      updateRing(vel);
+      preview(vel);
     });
 
     ring.addEventListener("pointermove", (e) => {
-      if (!dragData) return;
+      if (!dragging) return;
       const vel = getSpeed(e.clientX, e.clientY);
-      if (vel < 0) return;
-      updateRing(vel);
+      if (vel > 0) preview(vel);
     });
 
     ring.addEventListener("pointerup", (e) => {
-      if (!dragData) return;
-      const { restore } = dragData;
-      dragData = null;
+      if (!dragging) return;
+      dragging = false;
       this._dragging = false;
       const vel = getSpeed(e.clientX, e.clientY);
       if (vel > 0) {
         // Keep the preview until the new state arrives.
-        this._execute("vel", vel)?.catch(() => updateRing(restore));
+        this._execute("vel", vel)?.catch(() => this._render());
         this._renderIfChanged();
       } else {
         this._render();
@@ -1019,8 +894,8 @@ class FanpyCard extends HTMLElement {
     });
 
     ring.addEventListener("pointercancel", () => {
-      if (!dragData) return;
-      dragData = null;
+      if (!dragging) return;
+      dragging = false;
       this._dragging = false;
       this._render();
     });

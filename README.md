@@ -29,14 +29,15 @@ The card evolved to support multiple setups:
 - ✅ **Seven modes**: Helpers, Direct, Fanpy Remote, Fanpy Direct, Fanpy PRO Remote, Fanpy PRO Hybrid, Fanpy PRO Direct
 - ✅ Control fan power (on/off)
 - ✅ Control light (on/off, warm/cold temperature, brightness up/down)
-- ✅ **SVG speed ring** with drag interaction — change speed by sliding on the ring arc
-- ✅ **Speed buttons** synchronized with the ring — tap for quick speed selection
-- ✅ Spinning fan animation with speed-dependent rotation
-- ✅ **Timer section** — up to 3 configurable timer buttons with editable labels. Uses native `timer.start`/`timer.cancel` services. Button count dynamically read from `select.{fanpy_prefix}<prefix>_num_timers` (e.g., `select.fanpypro_ventilador_salon_num_timers`, set via the integration config flow).
+- ✅ **Optional SVG speed ring** with drag interaction — change speed by sliding on the ring arc
+- ✅ **Speed buttons synchronized with the ring** — tap for quick speed selection; the selected speed stays visible when the fan is off
+- ✅ Spinning fan animation with speed-dependent rotation, optional (`has_animation`)
+- ✅ **Timer section** — up to 3 configurable timer buttons with editable labels. Uses native `timer.start`/`timer.cancel` services. Pressing the running timer cancels it and turns the fan off; pressing another one switches timers. Button count dynamically read from `select.fanpypro_<prefix>_num_timers` (set via the integration config flow).
 - ✅ **Light resync button** (Fanpy PRO Remote / Hybrid only) — a `button.fanpypro_{prefix}_resync_luz` button that toggles the light entity state in HA without sending any RF command. Useful when the physical remote was used during a restart, causing the light entity state to desync. Enable via the *Resincronización* toggle (only visible when *Has light* is on and mode is Fanpy PRO Remote or Hybrid).
 - ✅ **Rollback** on failed commands — ring returns to previous position if the service/script call fails
 - ✅ **Entity validation** before calling services — rejects non-existent entities immediately
-- ✅ Visual editor with mode selector, area dropdown, fan number, toggle switches, and timer labels
+- ✅ Visual editor with collapsible sections: fan (integration, mode, area, number), appearance, light (including neutral temperature), timers and synchronization
+- ✅ Only redraws when an entity shown by the card changes, and patches the DOM in place to avoid flicker on mobile
 - ✅ Multi-language support (en, es, ca)
 - ✅ Script override for non-standard setups
 - ✅ Direct service calls for temperature and brightness (direct / fanpy_direct modes)
@@ -81,7 +82,7 @@ Speed always requires RF scripts (even in Direct modes) because changing fan spe
 
 ### Visual Editor
 
-The visual editor adapts to the selected setup and mode. At the top of the editor panel there are two dropdowns:
+The visual editor adapts to the selected setup and mode. Its fields are grouped in collapsible sections (Ventilador, Apariencia, Luz, Temporizadores and Sincronización). It starts with:
 
 - **Setup**: `Fanpy PRO` / `Fanpy` / `Custom` — determines which integration the card works with
 - **Mode**: shows 2 options filtered by the selected setup
@@ -96,7 +97,9 @@ Works with the [fanpypro integration](https://github.com/figorr/fanpypro) using 
    - **Hybrid** — CC1101 receives (syncs with physical remote), Broadlink transmits
    - **Direct** — uses `switch.*` / `light.*` entities
 3. In **Direct** mode, entities are auto-populated from the config flow
-4. Configure toggle switches (light, temperature, intensity, ring, timer, resync)
+4. In **Apariencia**, set the name and whether to show the ring and animate the fan
+5. In **Luz**, choose whether to show the light, which temperatures are available (Fría, Neutra, Cálida) and the brightness control
+6. In **Temporizadores**, choose whether to show them, their entities and labels
    - The **Resincronización** toggle only appears in Fanpy PRO Remote and Hybrid modes, and only when *Has light* is enabled
 
 #### Setup: Fanpy
@@ -105,7 +108,7 @@ Works with the [Fanpy integration](https://github.com/figorr/fanpy) (Broadlink R
 
 1. Select the **Area** and **Fan #** from the auto-detected configs
 2. In **Fanpy Direct** mode, you must select **Fan entity** (`switch.*`) and **Light entity** (`light.*`)
-3. Configure toggle switches
+3. Configure the light, timers and appearance sections
 
 When you select a Fanpy setup, the editor auto-detects the correct prefix (`fanpy_` or `fanpypro_`) from the area's entities and sets the mode accordingly.
 
@@ -115,7 +118,7 @@ Select the **Area** from the dropdown. The name and prefix are auto-generated:
 - **Name**: area name (e.g., `SALÓN`)
 - **Prefix**: `ventilador_{area}` (e.g., `ventilador_salon`)
 
-Use the toggle switches to show/hide light, temperature, and intensity controls.
+Use the Light section to show/hide temperature and intensity controls.
 
 To override scripts, switch to the **code editor** (YAML mode).
 
@@ -281,8 +284,8 @@ has_light_intensity: false
 | `has_light_temperature` | boolean | `true` (helpers/fanpy_remote/fanpypro_remote/fanpypro_hybrid) / `false` (direct/fanpy_direct/fanpypro_direct) | all | Show/hide color temperature buttons |
 | `has_light_intensity` | boolean | `true` (helpers/fanpy_remote/fanpypro_remote/fanpypro_hybrid) / `false` (direct/fanpy_direct/fanpypro_direct) | all | Show/hide brightness buttons |
 | `has_light_resync` | boolean | `true` | fanpypro_remote, fanpypro_hybrid | Show/hide the light resync button. Calls `button.press` on `button.fanpypro_{prefix}_resync_luz` (no RF command sent). Only available for Fanpy PRO Remote/Hybrid modes |
-| `has_ring` | boolean | `true` | all | Show/hide the SVG speed ring and status text. When disabled, only the speed number buttons are shown |
-| `has_animation` | boolean | `true` | all | Animate the fan blades inside the ring. Disabled automatically when `has_ring` is off |
+| `has_ring` | boolean | `true` | all | Show the SVG speed ring above the speed buttons. Both stay synchronized |
+| `has_animation` | boolean | `true` | all | Animate the fan icon and the ring blades |
 | `power_on_script` | string | — | fanpypro_remote, fanpy_remote, helpers | Override: power ON script (default: `script.{prefix}_power_on`) |
 | `power_off_script` | string | — | fanpypro_remote, fanpy_remote, helpers | Override: power OFF script (default: `script.{prefix}_power_off`) |
 | `luz_on_script` | string | — | fanpypro_remote, fanpy_remote, helpers | Override: light ON script (default: `script.{prefix}_luz_on`) |
@@ -294,10 +297,10 @@ has_light_intensity: false
 | `velocidad_{n}_script` | string | — | all | Override: speed {n} script (default: `script.{prefix}_velocidad_{n}`) |
 | `num_timers` | number | `3` | all | Number of timer buttons to show (0–3, read from `select.fanpy_<prefix>_num_timers` if available; falls back to this config value) |
 | `has_timer` | boolean | `true` | all | Show/hide the timer section (overridden by `num_timers` when 0) |
-| `timer1_entity` | string | — | all | Timer entity ID for button 1 (e.g. `timer.ventilador_salon_timer_1`). Falls back to `timer.{prefix}_timer_1` |
+| `timer1_entity` | string | — | all | Timer entity ID for button 1 (e.g. `timer.ventilador_salon_timer_1`). Falls back to `timer.{prefix}_timer_1` (or the old `timer.timer_{prefix}_1` if it exists) |
 | `timer2_entity` | string | — | all | Timer entity ID for button 2 |
 | `timer3_entity` | string | — | all | Timer entity ID for button 3 |
-| `timer1_label` | string | `"1h"` | all | Label for timer button 1 (calls `timer.start` on `timer1_entity`) |
+| `timer1_label` | string | `"1h"` | all | Label for timer button 1 (calls `timer.start`/`timer.cancel` on `timer1_entity`) |
 | `timer2_label` | string | `"2h"` | all | Label for timer button 2 (calls `timer.start` on `timer2_entity`) |
 | `timer3_label` | string | `"4h"` | all | Label for timer button 3 (calls `timer.start` on `timer3_entity`) |
 
@@ -696,20 +699,21 @@ The card renders a compact control panel with an SVG speed ring. Example layout 
 └─────────────────────────────┘
 ```
 
-- The SVG speed ring shows the active speed as a 270° arc. Drag on the ring to change speed, or tap the number buttons below.
-- The fan icon at the center spins when the fan is ON, with speed-dependent animation.
-- Active speed is highlighted with the theme accent color.
-- Light button shows yellow when light is on.
+- The card header shows the room name, whether the fan is on or off (with the last speed) and the power button.
+- The optional SVG speed ring shows the active speed as a 270° arc. Drag on the ring to change speed, or tap the number buttons; both stay synchronized.
+- Active speed is highlighted with the theme accent color. With the fan off, the last speed keeps only an outline and the ring turns grey.
+- The light has its own block (with temperature and brightness controls if enabled) and turns yellow when on.
 - Timer section is optional (`has_timer: false` / `num_timers: 0`) and calls native `timer.start`/`timer.cancel` on the configured timer entities. Each button label is configurable (`timer1_label` etc.).
+- The resync buttons are folded under "¿Estado desincronizado?".
 
 ### Timer Expiry Behaviour
 
-When a timer finishes naturally (countdown reaches zero), the card automatically turns off the fan. This works differently depending on the mode:
+When a timer finishes naturally (countdown reaches zero), or is cancelled (from the card, the `timer.cancel` service or an automation), the fan is turned off. Switching from one timer to another keeps the fan on. This works differently depending on the mode:
 
 | Mode | Handled by | Notes |
 |------|------------|-------|
-| **Fanpy Remote** / **Fanpy Direct** / **Fanpy PRO Remote** / **Fanpy PRO Hybrid** / **Fanpy PRO Direct** | Fanpy / fanpypro integration (backend) | Automatic — the integration listens for HA's `timer.finished` event and turns off the fan/switch. Works even if the card is not visible or the app is in the background. |
-| **Helpers** / **Direct** | Card (frontend only) | The card detects the timer transition `active → idle` and calls the power-off action. Only works when the card is actively rendered and receiving state updates (card visible and app in foreground). |
+| **Fanpy Remote** / **Fanpy Direct** / **Fanpy PRO Remote** / **Fanpy PRO Hybrid** / **Fanpy PRO Direct** | Fanpy / fanpypro integration (backend) | Automatic — the integration listens for `timer.finished` and for cancelled timers, and turns off the fan/switch. Works even if the card is not visible or the app is in the background. Turning the fan off (also from the physical remote) cancels its active timers. |
+| **Helpers** / **Direct** | Card (frontend only) | The card turns the fan off when a timer finishes (`active → idle` at its end time) or when its running timer button is pressed. Only works while the card receives state updates (card visible and app in foreground). Cancelling from outside the card does not turn the fan off. |
 
 > For **Helpers** and **Direct** modes, it is recommended to create an HA automation so timer expiry works reliably regardless of card visibility. This is not needed for Fanpy or Fanpy PRO modes — the integration handles it automatically.
 > ```yaml
@@ -724,6 +728,8 @@ When a timer finishes naturally (countdown reaches zero), the card automatically
 >       - action: script.ventilador_salon_power_off
 > ```
 > Create one automation per timer entity. This is not needed for Fanpy modes — the integration handles it automatically.
+
+Timers are HA entities and keep counting on the server when the browser or mobile app is closed. Each fan only reacts to its own timers, so `ventilador_salon` ignores the timers of `ventilador_salon_2`. If `timer1_entity` is not set, the card uses `timer.{prefix}_timer_1`.
 - Sections can be hidden via toggle switches in the editor or YAML options.
 
   - **Card example**

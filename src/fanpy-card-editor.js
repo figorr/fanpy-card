@@ -1,33 +1,41 @@
 import { t } from "./translations.js";
 
+const DEFAULT_TIMER_LABELS = { 1: "1h", 2: "2h", 3: "4h" };
+const TEMPERATURES = ["fria", "neutra", "calida"];
+
+const isDirectMode = (mode) => mode === "direct" || mode === "fanpy_direct" || mode === "fanpypro_direct";
+const isFanpyDirectMode = (mode) => mode === "fanpy_direct" || mode === "fanpypro_direct";
+const isFanpyRemoteMode = (mode) => mode === "fanpy_remote" || mode === "fanpypro_remote" || mode === "fanpypro_hybrid";
+const setupOf = (mode) => (mode.startsWith("fanpypro") ? "fanpypro" : mode.startsWith("fanpy") ? "fanpy" : "custom");
+
 class FanpyCardEditor extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._config = {};
     this._hass = null;
+    this._form = null;
+    this._note = null;
+    this._data = {};
   }
 
   setConfig(config) {
-    this._config = JSON.parse(JSON.stringify(config || {}));
-    if (this._hass && !this._suppressRender) {
-      this._render();
-    }
-    this._suppressRender = false;
+    const next = JSON.parse(JSON.stringify(config || {}));
+    // Home Assistant echoes back our own changes; rebuilding would reset the field being typed.
+    const echo = JSON.stringify(next) === JSON.stringify(this._config);
+    this._config = next;
+    if (this._hass && !(echo && this._form)) this._render();
   }
 
   set hass(hass) {
     this._hass = hass;
-    if (!this._rendered) {
-      this._rendered = true;
-      this._render();
-    }
+    if (this._form) this._form.hass = hass;
+    else this._render();
   }
 
   _dispatch() {
-    this._suppressRender = true;
     this.dispatchEvent(new CustomEvent("config-changed", {
-      detail: { config: this._config },
+      detail: { config: JSON.parse(JSON.stringify(this._config)) },
       bubbles: true, composed: true,
     }));
   }
@@ -40,11 +48,8 @@ class FanpyCardEditor extends HTMLElement {
       .replace(/^_|_$/g, "");
   }
 
-  _slugifyArea(area) {
-    return area.name.toLowerCase()
-      .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
-      .replace(/[^a-z0-9]+/g, "_")
-      .replace(/^_|_$/g, "");
+  _mode() {
+    return this._config.mode || "fanpypro_remote";
   }
 
   _detectFanpyConfigs(hass) {
@@ -95,7 +100,7 @@ class FanpyCardEditor extends HTMLElement {
   _numTimers() {
     const c = this._config;
     const pp = c.prefix || `ventilador_${this._slugify(c.name || "")}`;
-    const mode = c.mode || "fanpypro_remote";
+    const mode = this._mode();
     const ep = (mode === "fanpy_remote" || mode === "fanpy_direct") ? "fanpy" : "fanpypro";
     const entityId = `select.${ep}_${pp}_num_timers`;
     const state = this._hass?.states?.[entityId]?.state;
@@ -104,702 +109,330 @@ class FanpyCardEditor extends HTMLElement {
     return 3;
   }
 
-  _renderTimerRows(c, timerEntities) {
-    const n = this._numTimers();
-    if (n <= 0) return "";
-    const defaultLabels = { 1: "1h", 2: "2h", 3: "4h" };
-    return Array.from({ length: n }, (_, i) => {
-      const num = i + 1;
-      const entKey = `timer${num}_entity`;
-      const labelKey = `timer${num}_label`;
-      const defaultLabel = defaultLabels[num] || `${num}h`;
-      return `<div style="display:flex;gap:6px;align-items:center;">
-        <select id="timer${num}-entity" style="flex:1;padding:6px 8px;border:1px solid var(--divider-color,rgba(0,0,0,0.15));border-radius:6px;font-size:13px;font-family:var(--paper-font-body_-_font-family,inherit);background:var(--card-background-color,var(--ha-card-background,#fff));color:var(--primary-text-color,#212121);outline:none;box-sizing:border-box;cursor:pointer;">
-          <option value="">— Timer ${num} —</option>
-          ${timerEntities.map(e => {
-            const friendly = this._hass?.states?.[e]?.attributes?.friendly_name || e;
-            return `<option value="${e}" ${e === (c[entKey] || "") ? "selected" : ""}>${friendly}</option>`;
-          }).join("")}
-        </select>
-        <input type="text" id="timer${num}-label" value="${c[labelKey] || defaultLabel}"
-          style="width:80px;padding:6px 8px;border:1px solid var(--divider-color,rgba(0,0,0,0.15));border-radius:6px;font-size:13px;font-family:var(--paper-font-body_-_font-family,inherit);background:var(--card-background-color,var(--ha-card-background,#fff));color:var(--primary-text-color,#212121);outline:none;box-sizing:border-box;text-align:center;">
-      </div>`;
-    }).join("");
+  // Everything the form needs that is derived from the config and the registry.
+  _context() {
+    const c = this._config;
+    const hass = this._hass;
+    const mode = this._mode();
+    const setup = setupOf(mode);
+    const prefix = c.prefix || "";
+    const match = prefix.match(/^ventilador_(.+?)(?:_(\d+))?$/);
+    const prefixSlug = match ? match[1] : null;
+    const prefixFan = match && match[2] ? parseInt(match[2], 10) : 1;
+
+    const areas = hass.areas ? Object.entries(hass.areas) : [];
+    const currentArea = areas.find(([, a]) => this._slugify(a.name) === prefixSlug || a.name === c.name);
+    const areaId = currentArea ? currentArea[0] : "";
+
+    const fanpyConfigs = this._detectFanpyConfigs(hass);
+    const matches = (fc) => fc && fc.fanpy_mode === (isFanpyRemoteMode(mode) ? "remote" : "direct")
+      && fc.fanpy_prefixes.includes(setup === "fanpypro" ? "fanpypro" : "fanpy");
+    const fanData = areaId ? fanpyConfigs[this._slugify(currentArea[1].name)] : null;
+    const fanNumbers = fanData ? fanData.numbers.filter(n => matches(fanData.byNum[n])) : [1];
+    const areaOptions = setup === "custom" ? areas : areas.filter(([, a]) => {
+      const cfg = fanpyConfigs[this._slugify(a.name)];
+      return cfg && Object.values(cfg.byNum).some(matches);
+    });
+
+    const detected = isFanpyDirectMode(mode) ? fanData?.byNum[prefixFan] : null;
+    const entityFan = detected?.entity_fan || c.entity_fan || "";
+    const entityLight = detected?.entity_light || c.entity_light || "";
+    const canHaveLight = !isFanpyDirectMode(mode) || !!entityLight;
+
+    return {
+      mode, setup, prefix, prefixSlug, prefixFan, areaId, areaOptions, fanNumbers, fanpyConfigs,
+      entityFan, entityLight, canHaveLight,
+      canHaveResync: isFanpyRemoteMode(mode),
+      numTimers: this._numTimers(),
+    };
+  }
+
+  _formData(ctx) {
+    const c = this._config;
+    const hasLight = ctx.canHaveLight && c.has_light !== false;
+    // Entity modes only show the light extras when explicitly enabled.
+    const entityMode = isDirectMode(ctx.mode);
+    const hasTemp = hasLight && (entityMode ? c.has_light_temperature === true : c.has_light_temperature !== false);
+    const data = {
+      setup: ctx.setup,
+      mode: ctx.mode,
+      area: ctx.areaId,
+      fan_number: String(ctx.prefixFan),
+      entity_fan: c.entity_fan || "",
+      entity_light: c.entity_light || "",
+      name: c.name || "",
+      has_ring: c.has_ring !== false,
+      has_animation: c.has_animation !== false,
+      has_light: hasLight,
+      temperatures: TEMPERATURES.filter((key) => hasTemp && (key === "neutra"
+        ? c.has_light_temperature_neutra === true
+        : c[`has_light_temperature_${key}`] !== false)),
+      has_light_intensity: hasLight && (entityMode ? c.has_light_intensity === true : c.has_light_intensity !== false),
+      has_timer: c.has_timer !== false,
+      has_light_resync: hasLight && c.has_light_resync !== false,
+      has_fan_resync: c.has_fan_resync !== false,
+    };
+    for (let i = 1; i <= ctx.numTimers; i++) {
+      data[`timer${i}_entity`] = c[`timer${i}_entity`] || "";
+      data[`timer${i}_label`] = c[`timer${i}_label`] || DEFAULT_TIMER_LABELS[i];
+    }
+    return data;
+  }
+
+  _schema(ctx, data) {
+    const L = (k) => t(this._hass, k);
+    const select = (name, options, extra) => ({
+      name, selector: { select: { mode: "dropdown", options, ...extra } },
+    });
+    const bool = (name, disabled) => ({ name, disabled, selector: { boolean: {} } });
+    const section = (title, icon, schema, expanded) => ({
+      type: "expandable", name: "", flatten: true, title, icon, expanded, schema,
+    });
+    const modes = {
+      fanpypro: ["fanpypro_hybrid", "fanpypro_remote", "fanpypro_direct"],
+      fanpy: ["fanpy_remote", "fanpy_direct"],
+      custom: ["helpers", "direct"],
+    };
+
+    const fan = [
+      select("setup", [
+        { value: "fanpypro", label: "Fanpy Pro" },
+        { value: "fanpy", label: "Fanpy" },
+        { value: "custom", label: L("custom") },
+      ]),
+      select("mode", modes[ctx.setup].map((value) => ({ value, label: L(`mode_${value}`) }))),
+      select("area", ctx.areaOptions.map(([value, a]) => ({ value, label: a.name }))),
+    ];
+    if (ctx.setup !== "custom") {
+      fan.push(select("fan_number", ctx.fanNumbers.map((n) => ({ value: String(n), label: String(n) }))));
+    }
+    if (ctx.mode === "direct") {
+      fan.push(
+        { name: "entity_fan", selector: { entity: { domain: "switch" } } },
+        { name: "entity_light", selector: { entity: { domain: "light" } } },
+      );
+    }
+
+    const light = [
+      bool("has_light", !ctx.canHaveLight),
+      {
+        name: "temperatures",
+        disabled: !data.has_light,
+        selector: {
+          select: {
+            multiple: true,
+            mode: "list",
+            options: TEMPERATURES.map((value) => ({ value, label: L(value) })),
+          },
+        },
+      },
+      bool("has_light_intensity", !data.has_light),
+    ];
+
+    const timerEntities = Object.keys(this._hass.states || {})
+      // Leave out the timers of other numbered fans in the same area.
+      .filter((e) => e.startsWith("timer.") && (!ctx.prefix
+        || (e.includes(ctx.prefix) && !new RegExp(`${ctx.prefix}_\\d+_`).test(e))))
+      .sort();
+    const timers = [bool("has_timer", ctx.numTimers === 0)];
+    if (data.has_timer) {
+      for (let i = 1; i <= ctx.numTimers; i++) {
+        timers.push(
+          {
+            name: `timer${i}_entity`,
+            selector: {
+              entity: timerEntities.length ? { include_entities: timerEntities } : { domain: "timer" },
+            },
+          },
+          { name: `timer${i}_label`, selector: { text: {} } },
+        );
+      }
+    }
+
+    const schema = [
+      section(L("ventilator"), "mdi:fan", fan, true),
+      section(L("sec_appearance"), "mdi:palette", [
+        { name: "name", selector: { text: {} } },
+        bool("has_animation"),
+        bool("has_ring"),
+      ]),
+      section(L("luz"), "mdi:lightbulb", light),
+      section(L("sec_timers"), "mdi:timer-outline", timers),
+    ];
+    if (ctx.canHaveResync) {
+      schema.push(section(L("sec_sync"), "mdi:sync", [
+        bool("has_light_resync", !data.has_light),
+        bool("has_fan_resync"),
+      ]));
+    }
+    return schema;
+  }
+
+  _label(name) {
+    const L = (k) => t(this._hass, k);
+    const timer = name.match(/^timer(\d)_(entity|label)$/);
+    if (timer) return `${L(timer[2] === "label" ? "timer_label" : "timer")} ${timer[1]}`;
+    return L(name);
   }
 
   _render() {
-    const root = this.shadowRoot;
-    const c = this._config;
-    const hass = this._hass;
-    const L = (k) => t(hass, k);
+    if (!this._hass) return;
+    if (!this._form) {
+      const style = document.createElement("style");
+      style.textContent = `
+        .note { margin-top: 12px; font-size: 12px; line-height: 1.5; color: var(--secondary-text-color, #727272); }
+      `;
+      this._form = document.createElement("ha-form");
+      this._form.computeLabel = (item) => this._label(item.name);
+      this._form.computeHelper = (item) => (item.name === "has_timer" ? t(this._hass, "timer_count_hint") : undefined);
+      this._form.addEventListener("value-changed", (e) => this._valueChanged(e));
+      this._note = document.createElement("div");
+      this._note.className = "note";
+      this.shadowRoot.append(style, this._form, this._note);
+    }
+    const ctx = this._context();
+    this._data = this._formData(ctx);
+    this._form.hass = this._hass;
+    this._form.schema = this._schema(ctx, this._data);
+    this._form.data = this._data;
+    this._renderNote(ctx);
+  }
 
-    if (!hass) {
-      root.innerHTML = `<div style="padding:16px;color:var(--secondary-text-color,#727272);">${L("loading")}</div>`;
+  _renderNote(ctx) {
+    const L = (k) => t(this._hass, k);
+    const lines = [];
+    if (ctx.mode !== "direct") lines.push(`${L("prefix")}: ${ctx.prefix || "—"}`);
+    if (isFanpyDirectMode(ctx.mode)) {
+      lines.push(
+        L("auto_entities"),
+        `${L("entity_fan")}: ${ctx.entityFan || "—"}`,
+        `${L("entity_light")}: ${ctx.entityLight || "—"}`,
+      );
+    }
+    lines.push(L("edit_code_hint"));
+    this._note.replaceChildren(...lines.map((line) => {
+      const div = document.createElement("div");
+      div.textContent = line;
+      return div;
+    }));
+  }
+
+  _valueChanged(e) {
+    e.stopPropagation();
+    const value = { ...e.detail.value };
+    const changed = Object.keys(value).filter((k) => JSON.stringify(value[k]) !== JSON.stringify(this._data[k]));
+    if (!changed.length) return;
+    this._data = value;
+
+    let typing = false;
+    for (const key of changed) {
+      const v = value[key];
+      if (key === "setup") {
+        this._setMode({ fanpypro: "fanpypro_remote", fanpy: "fanpy_remote", custom: "helpers" }[v] || "fanpypro_remote");
+      } else if (key === "mode") {
+        this._setMode(v);
+      } else if (key === "area") {
+        this._setArea(v, 1);
+      } else if (key === "fan_number") {
+        this._setArea(value.area, parseInt(v, 10) || 1);
+      } else if (key === "temperatures") {
+        this._setTemperatures(v || []);
+      } else if (key === "name" || /^timer\d_label$/.test(key)) {
+        typing = true;
+        const text = (v || "").trim();
+        const fallback = DEFAULT_TIMER_LABELS[key.match(/\d/)?.[0]];
+        if (text && text !== fallback) this._config[key] = v;
+        else delete this._config[key];
+      } else if (key === "entity_fan" || key === "entity_light" || /^timer\d_entity$/.test(key)) {
+        if (v) this._config[key] = v;
+        else delete this._config[key];
+      } else {
+        this._config[key] = v;
+      }
+    }
+
+    this._dispatch();
+    if (typing) {
+      this._form.data = this._data;
+      this._renderNote(this._context());
+    } else {
+      this._render();
+    }
+  }
+
+  _setTemperatures(selected) {
+    this._config.has_light_temperature = selected.length > 0;
+    for (const key of TEMPERATURES) {
+      this._config[`has_light_temperature_${key}`] = selected.includes(key);
+    }
+  }
+
+  _setMode(mode) {
+    const { prefixSlug, prefixFan, fanpyConfigs } = this._context();
+    const c = this._config;
+    c.mode = mode;
+    if (isDirectMode(mode)) {
+      this._setTemperatures([]);
+      c.has_light_intensity = false;
+      if (mode === "direct") {
+        delete c.name;
+        delete c.prefix;
+      } else {
+        const fc = prefixSlug ? fanpyConfigs[prefixSlug]?.byNum?.[prefixFan] : null;
+        if (fc?.entity_fan) c.entity_fan = fc.entity_fan;
+        if (fc?.entity_light) {
+          c.entity_light = fc.entity_light;
+          c.has_light = true;
+        }
+      }
       return;
     }
 
-    const mode = c.mode || "fanpypro_remote";
-    const setup = mode.startsWith("fanpypro") ? "fanpypro" : mode.startsWith("fanpy") ? "fanpy" : "custom";
-    const isHelpers = mode === "helpers";
-    const isDirect = mode === "direct";
-    const isFanpyRemote = mode === "fanpy_remote" || mode === "fanpypro_remote" || mode === "fanpypro_hybrid";
-    const isFanpyDirect = mode === "fanpy_direct" || mode === "fanpypro_direct";
-    const isFanpy = isFanpyRemote || isFanpyDirect;
-    const isEntityMode = isDirect || isFanpyDirect;
-
-    const areas = hass.areas ? Object.entries(hass.areas) : [];
-    const prefix = c.prefix || "";
-
-    // Build prefix mapping for area matching
-    // prefix like "ventilador_salon" or "ventilador_bodega_2"
-    const prefixMatch = prefix.match(/^ventilador_(.+?)(?:_(\d+))?$/);
-    const prefixSlug = prefixMatch ? prefixMatch[1] : null;
-    const prefixFan = prefixMatch && prefixMatch[2] ? parseInt(prefixMatch[2], 10) : 1;
-
-    const currentArea = areas.find(([, a]) => {
-      const slug = this._slugifyArea(a)
-      return slug === prefixSlug || a.name === c.name;
-    });
-    const currentId = currentArea ? currentArea[0] : "";
-
-    // Detect fanpy configurations for area filtering
-    const fanpyConfigs = this._detectFanpyConfigs(hass);
-    const fanpyAreas = areas.filter(([, a]) => {
-      const cfg = fanpyConfigs[this._slugifyArea(a)];
-      if (!cfg) return false;
-      const expectedPrefix = setup === "fanpypro" ? "fanpypro" : "fanpy";
-      return Object.values(cfg.byNum).some(fc => fc.fanpy_mode === (isFanpyRemote ? "remote" : "direct") && fc.fanpy_prefixes.includes(expectedPrefix));
-    });
-    const fanpySlug = currentId ? this._slugifyArea(hass.areas[currentId]) : null;
-    const currentFanpyData = (fanpySlug && fanpyConfigs[fanpySlug]) || null;
-    const currentFanpyFans = currentFanpyData
-      ? currentFanpyData.numbers.filter(n => {
-          const fc = currentFanpyData.byNum[n];
-          const expectedPrefix = setup === "fanpypro" ? "fanpypro" : "fanpy";
-          return fc && fc.fanpy_mode === (isFanpyRemote ? "remote" : "direct") && fc.fanpy_prefixes.includes(expectedPrefix);
-        })
-      : [1];
-
-    // Auto-detect entity_fan/entity_light from config entry for fanpy_direct
-    const directEntityFan = (isFanpyDirect && currentFanpyData)
-      ? (currentFanpyData.byNum[prefixFan]?.entity_fan || c.entity_fan || "")
-      : (c.entity_fan || "");
-    const directEntityLight = (isFanpyDirect && currentFanpyData)
-      ? (currentFanpyData.byNum[prefixFan]?.entity_light || c.entity_light || "")
-      : (c.entity_light || "");
-    const canHaveLight = !isFanpyDirect || !!directEntityLight;
-
-    const hasLight = canHaveLight ? (c.has_light !== false) : false;
-    const hasTemp = isEntityMode ? (c.has_light_temperature === true && hasLight) : (c.has_light_temperature !== false);
-    const hasTempCalida = hasTemp && c.has_light_temperature_calida !== false;
-    const hasTempNeutra = hasTemp && c.has_light_temperature_neutra === true;
-    const hasTempFria = hasTemp && c.has_light_temperature_fria !== false;
-    const hasInt = isEntityMode ? (c.has_light_intensity === true && hasLight) : (c.has_light_intensity !== false);
-    const canHaveResync = isFanpyRemote && (setup === "fanpypro" || setup === "fanpy");
-    const hasResync = canHaveResync ? (c.has_light_resync !== false) : false;
-    const hasFanResync = canHaveResync ? (c.has_fan_resync !== false) : false;
-    const hasRing = c.has_ring !== false;
-    const hasAnim = c.has_animation !== false;
-    const timerEntities = Object.keys(hass.states || {})
-      .filter(e => e.startsWith("timer."))
-      .filter(e => !prefix || e.includes(prefix))
-      .sort();
-
-    root.innerHTML = `<style>
-      .editor { padding: 8px 0; }
-      .field-row { display: flex; gap: 12px; margin-bottom: 8px; flex-wrap: wrap; }
-      .field-row > * { flex: 1; min-width: 150px; }
-      .field-label {
-        font-size: 11px; font-weight: 500; color: var(--secondary-text-color, #727272);
-        text-transform: uppercase; letter-spacing: 0.5px; display: block; margin-bottom: 4px;
-      }
-      select {
-        width: 100%; padding: 8px 10px; border: 1px solid var(--divider-color, rgba(0,0,0,0.15));
-        border-radius: 6px; font-size: 14px; font-family: var(--paper-font-body_-_font-family, inherit);
-        background: var(--card-background-color, var(--ha-card-background, #fff));
-        color: var(--primary-text-color, #212121); outline: none; cursor: pointer;
-        box-sizing: border-box;
-      }
-      select:focus { border-color: var(--primary-color, #03a9f4); }
-      .toggle-row { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
-      .toggle-row + .toggle-row { margin-top: 2px; }
-      .toggle-row.indent { margin-left: 24px; }
-      .toggle-row.indent2 { margin-left: 48px; }
-      .toggle-row label { font-size: 13px; cursor: pointer; user-select: none; color: var(--primary-text-color, #212121); }
-      .toggle-row label.disabled { opacity: 0.35; cursor: not-allowed; }
-      .toggle-switch {
-        position: relative; width: 36px; height: 20px; flex-shrink: 0; cursor: pointer;
-      }
-      .toggle-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
-      .toggle-track {
-        width: 100%; height: 100%; border-radius: 10px;
-        background: var(--disabled-text-color, #ccc); transition: background 0.15s; display: block;
-      }
-      .toggle-switch input:checked + .toggle-track { background: var(--primary-color, #03a9f4); }
-      .toggle-thumb {
-        position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%;
-        background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,0.25); transition: transform 0.15s; pointer-events: none;
-      }
-      .toggle-switch input:checked ~ .toggle-thumb { transform: translateX(16px); }
-      .section-title {
-        font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px;
-        color: var(--secondary-text-color, #727272); margin: 8px 0 4px;
-      }
-      .summary { margin-top: 4px; padding: 10px 12px; background: var(--secondary-background-color, #f5f5f5);
-        border-radius: 6px; font-size: 13px; line-height: 1.5; }
-      .summary strong { font-weight: 600; }
-      .summary .hint { font-size: 11px; color: var(--secondary-text-color, #727272); margin-top: 4px; font-style: italic; }
-    </style>
-    <div class="editor">
-
-      <div class="field-row">
-        <div>
-          <span class="field-label">${L("setup")}</span>
-            <select id="setup-select">
-              <option value="fanpypro" ${setup === "fanpypro" ? "selected" : ""}>Fanpy PRO</option>
-              <option value="fanpy" ${setup === "fanpy" ? "selected" : ""}>Fanpy</option>
-              <option value="custom" ${setup === "custom" ? "selected" : ""}>Custom</option>
-            </select>
-        </div>
-        <div>
-          <span class="field-label">${L("mode")}</span>
-            <select id="mode-select">
-              ${setup === "fanpypro" ? `
-              <option value="fanpypro_hybrid" ${mode === "fanpypro_hybrid" ? "selected" : ""}>${L("mode_fanpypro_hybrid")}</option>
-              <option value="fanpypro_remote" ${mode === "fanpypro_remote" ? "selected" : ""}>${L("mode_fanpypro_remote")}</option>
-              <option value="fanpypro_direct" ${mode === "fanpypro_direct" ? "selected" : ""}>${L("mode_fanpypro_direct")}</option>
-              ` : setup === "fanpy" ? `
-              <option value="fanpy_remote" ${mode === "fanpy_remote" ? "selected" : ""}>${L("mode_fanpy_remote")}</option>
-              <option value="fanpy_direct" ${mode === "fanpy_direct" ? "selected" : ""}>${L("mode_fanpy_direct")}</option>
-              ` : `
-              <option value="helpers" ${mode === "helpers" ? "selected" : ""}>${L("mode_helpers")}</option>
-              <option value="direct" ${mode === "direct" ? "selected" : ""}>${L("mode_direct")}</option>
-              `}
-            </select>
-        </div>
-      </div>
-      </div>
-
-      <div id="fanpy-fields" style="display:${isFanpy ? "" : "none"}">
-        <div class="field-row">
-          <div>
-            <span class="field-label">${L("area")}</span>
-            <select id="fanpy-area-select">
-              <option value="">— ${L("select_area")} —</option>
-              ${fanpyAreas.map(([id, a]) =>
-                `<option value="${id}" ${id === currentId ? "selected" : ""}>${a.name}</option>`
-              ).join("")}
-            </select>
-          </div>
-          <div>
-            <span class="field-label">${L("fan_number")}</span>
-            <select id="fanpy-fan-number">
-              ${currentFanpyFans.map(n =>
-                `<option value="${n}" ${n === prefixFan ? "selected" : ""}>${n}</option>`
-              ).join("")}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div id="helpers-fields" style="display:${isHelpers ? "" : "none"}">
-        <div class="field-row">
-          <div>
-            <span class="field-label">${L("area")}</span>
-            <select id="area-select">
-              <option value="">— ${L("select_area")} —</option>
-              ${areas.map(([id, a]) =>
-                `<option value="${id}" ${id === currentId ? "selected" : ""}>${a.name}</option>`
-              ).join("")}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div id="direct-fields" style="display:${isEntityMode ? "" : "none"}">
-        ${isDirect ? `
-        <div class="field-row">
-          <div>
-            <span class="field-label">${L("area")}</span>
-            <select id="direct-name">
-              <option value="">— ${L("select_area")} —</option>
-              ${areas.map(([, a]) =>
-                `<option value="${a.name.toUpperCase()}" ${a.name.toUpperCase() === (c.name || "") ? "selected" : ""}>${a.name}</option>`
-              ).join("")}
-            </select>
-          </div>
-        </div>
-        <div class="field-row">
-          <div>
-            <span class="field-label">${L("entity_fan")}</span>
-            <ha-entity-picker id="entity-fan" value="${c.entity_fan || ''}"></ha-entity-picker>
-          </div>
-          <div>
-            <span class="field-label">${L("entity_light")}</span>
-            <ha-entity-picker id="entity-light" value="${c.entity_light || ''}"></ha-entity-picker>
-          </div>
-        </div>
-        ` : ""}
-        ${isFanpyDirect ? `
-        <div style="padding:8px 0;font-size:12px;color:var(--secondary-text-color,#727272);font-style:italic;">
-          Entities auto-detected from the Fanpy integration configuration.
-        </div>
-        ` : ""}
-      </div>
-
-      <div class="section-title">${L("basic")}</div>
-      <div class="field-row">
-        <div>
-          <div class="toggle-row">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-ring" ${hasRing ? "checked" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-ring">${L("has_ring")}</label>
-          </div>
-
-          <div class="toggle-row indent">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-anim" ${hasAnim && hasRing ? "checked" : ""} ${!hasRing ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-anim" class="${!hasRing ? "disabled" : ""}">${L("has_animation")}</label>
-          </div>
-
-          <div class="toggle-row">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-light" ${hasLight ? "checked" : ""} ${!canHaveLight ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-light" class="${!canHaveLight ? "disabled" : ""}">${L("has_light")}</label>
-          </div>
-
-          <div class="toggle-row indent">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-temp" ${hasTemp && hasLight ? "checked" : ""} ${!hasLight ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-temp" class="${!hasLight ? "disabled" : ""}">${L("has_light_temperature")}</label>
-          </div>
-
-          <div class="toggle-row indent2">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-temp-calida" ${hasTempCalida && hasLight ? "checked" : ""} ${!hasTemp || !hasLight ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-temp-calida" class="${!hasTemp || !hasLight ? "disabled" : ""}">${L("has_light_temperature_calida")}</label>
-          </div>
-
-          <div class="toggle-row indent2">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-temp-neutra" ${hasTempNeutra && hasLight ? "checked" : ""} ${!hasTemp || !hasLight ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-temp-neutra" class="${!hasTemp || !hasLight ? "disabled" : ""}">${L("has_light_temperature_neutra")}</label>
-          </div>
-
-          <div class="toggle-row indent2">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-temp-fria" ${hasTempFria && hasLight ? "checked" : ""} ${!hasTemp || !hasLight ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-temp-fria" class="${!hasTemp || !hasLight ? "disabled" : ""}">${L("has_light_temperature_fria")}</label>
-          </div>
-
-          <div class="toggle-row indent">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-int" ${hasInt && hasLight ? "checked" : ""} ${!hasLight ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-int" class="${!hasLight ? "disabled" : ""}">${L("has_light_intensity")}</label>
-        </div>
-
-          ${canHaveResync ? `
-          <div class="toggle-row indent">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-resync" ${hasResync && hasLight ? "checked" : ""} ${!hasLight ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-resync" class="${!hasLight ? "disabled" : ""}">${L("has_light_resync")}</label>
-          </div>
-          ` : ""}
-
-          ${canHaveResync ? `
-          <div class="toggle-row">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-resync-fan" ${hasFanResync ? "checked" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-resync-fan">${L("has_fan_resync")}</label>
-          </div>
-          ` : ""}
-
-          <div class="toggle-row">
-            <label class="toggle-switch">
-              <input type="checkbox" id="tog-timer" ${c.has_timer !== false ? "checked" : ""} ${this._numTimers() === 0 ? "disabled" : ""}>
-              <span class="toggle-track"></span>
-              <span class="toggle-thumb"></span>
-            </label>
-            <label for="tog-timer" class="${this._numTimers() === 0 ? "disabled" : ""}">${L("has_timer")}</label>
-          </div>
-          <div id="timer-fields" style="display:${c.has_timer !== false ? "" : "none"};margin-left:24px;margin-top:4px;">
-            <div id="timer-rows" style="display:flex;flex-direction:column;gap:6px;">
-              ${this._renderTimerRows(c, timerEntities)}
-            </div>
-          </div>
-      </div>
-
-      <div class="summary">
-        <div><strong>${L("name")}:</strong> <span id="preview-name">${c.name || "—"}</span></div>
-        ${!isDirect ? `<div><strong>${L("prefix")}:</strong> <span id="preview-prefix">${prefix || "—"}</span></div>` : ""}
-        ${isEntityMode ? `<div><strong>${L("entity_fan")}:</strong> <span>${directEntityFan || "—"}</span></div>
-        <div><strong>${L("entity_light")}:</strong> <span>${directEntityLight || "—"}</span></div>` : ""}
-        <div class="hint">${L("edit_code_hint")}</div>
-      </div>
-    </div>`;
-
-    const setupSelect = root.getElementById("setup-select");
-    const modeSelect = root.getElementById("mode-select");
-    const fanpyFields = root.getElementById("fanpy-fields");
-    const helpersFields = root.getElementById("helpers-fields");
-    const directFields = root.getElementById("direct-fields");
-
-    setupSelect.addEventListener("change", () => {
-      const newSetup = setupSelect.value;
-      const modeMap = {
-        fanpypro: "fanpypro_remote",
-        fanpy: "fanpy_remote",
-        custom: "helpers",
-      };
-      this._config.mode = modeMap[newSetup] || "fanpypro_remote";
-      this._dispatch();
-      this._render();
-    });
-
-    modeSelect.addEventListener("change", () => {
-      const newMode = modeSelect.value;
-      this._config.mode = newMode;
-      const isDirectMode = newMode === "direct" || newMode === "fanpy_direct" || newMode === "fanpypro_direct";
-      const isFanpyRemoteMode = newMode === "fanpy_remote" || newMode === "fanpypro_remote" || newMode === "fanpypro_hybrid";
-      if (isDirectMode) {
-        this._config.has_light_temperature = false;
-        this._config.has_light_temperature_calida = false;
-        this._config.has_light_temperature_neutra = false;
-        this._config.has_light_temperature_fria = false;
-        this._config.has_light_intensity = false;
-        if (newMode === "direct") {
-          delete this._config.name;
-          delete this._config.prefix;
-        } else {
-          // Auto-populate entity_fan/entity_light from current prefix if available
-          const pSlug = prefixSlug;
-          const pFan = prefixFan;
-          if (pSlug) {
-            const fc = fanpyConfigs[pSlug]?.byNum?.[pFan];
-            if (fc) {
-              if (fc.entity_fan) this._config.entity_fan = fc.entity_fan;
-              if (fc.entity_light) {
-                this._config.entity_light = fc.entity_light;
-                this._config.has_light = true;
-              }
-            }
-          }
-        }
-        fanpyFields.style.display = (newMode === "fanpy_direct" || newMode === "fanpypro_direct") ? "" : "none";
-        helpersFields.style.display = "none";
-        directFields.style.display = "";
-      } else if (isFanpyRemoteMode) {
-        delete this._config.entity_fan;
-        delete this._config.entity_light;
-        if (this._config.has_light_temperature === false) {
-          delete this._config.has_light_temperature;
-          delete this._config.has_light_temperature_calida;
-          delete this._config.has_light_temperature_neutra;
-          delete this._config.has_light_temperature_fria;
-        }
-        if (this._config.has_light_intensity === false) delete this._config.has_light_intensity;
-        fanpyFields.style.display = "";
-        helpersFields.style.display = "none";
-        directFields.style.display = "none";
-      } else {
-        delete this._config.entity_fan;
-        delete this._config.entity_light;
-        delete this._config.name;
-        delete this._config.prefix;
-        if (this._config.has_light_temperature === false) {
-          delete this._config.has_light_temperature;
-          delete this._config.has_light_temperature_calida;
-          delete this._config.has_light_temperature_neutra;
-          delete this._config.has_light_temperature_fria;
-        }
-        if (this._config.has_light_intensity === false) delete this._config.has_light_intensity;
-        fanpyFields.style.display = "none";
-        helpersFields.style.display = "";
-        directFields.style.display = "none";
-      }
-      this._dispatch();
-      this._render();
-    });
-
-    const fanpyAreaSelect = root.getElementById("fanpy-area-select");
-    const fanpyFanNumber = root.getElementById("fanpy-fan-number");
-
-    const updateFanpyPrefix = () => {
-      const areaId = fanpyAreaSelect?.value;
-      if (!areaId) return;
-      const area = hass.areas[areaId];
-      if (!area) return;
-      const slug = this._slugifyArea(area);
-      const n = parseInt(fanpyFanNumber?.value || "1", 10);
-      const newPrefix = n > 1 ? `ventilador_${slug}_${n}` : `ventilador_${slug}`;
-      this._config.name = area.name.toUpperCase();
-      this._config.prefix = newPrefix;
-      this._config.fan_number = n;
-      // Detect entity prefix from config and set mode
-      const fc = fanpyConfigs[slug]?.byNum?.[n];
-      const prefixes = fc?.fanpy_prefixes || [];
-      const detectedPrefix = prefixes.includes("fanpypro") ? "fanpypro" : (prefixes.includes("fanpy") ? "fanpy" : "fanpy");
-      if (isFanpyDirect || isFanpyRemote) {
-        const modePrefix = isFanpyDirect ? "direct" : "remote";
-        this._config.mode = `${detectedPrefix}_${modePrefix}`;
-      }
-      // Auto-populate entity_fan/entity_light for direct modes
-      if (isFanpyDirect && fc) {
-        if (fc.entity_fan) this._config.entity_fan = fc.entity_fan;
-        else delete this._config.entity_fan;
-        if (fc.entity_light) {
-          this._config.entity_light = fc.entity_light;
-          if (this._config.has_light === undefined || this._config.has_light === false) {
-            this._config.has_light = true;
-          }
-        } else {
-          delete this._config.entity_light;
-          this._config.has_light = false;
-        }
-        delete this._config.has_light_temperature;
-        delete this._config.has_light_temperature_calida;
-        delete this._config.has_light_temperature_neutra;
-        delete this._config.has_light_temperature_fria;
-        delete this._config.has_light_intensity;
-      }
-      this._dispatch();
-      this._render();
-    };
-
-    if (fanpyAreaSelect) {
-      fanpyAreaSelect.addEventListener("change", updateFanpyPrefix);
+    delete c.entity_fan;
+    delete c.entity_light;
+    if (!isFanpyRemoteMode(mode)) {
+      delete c.name;
+      delete c.prefix;
     }
-    if (fanpyFanNumber) {
-      fanpyFanNumber.addEventListener("change", updateFanpyPrefix);
+    if (c.has_light_temperature === false) {
+      delete c.has_light_temperature;
+      for (const key of TEMPERATURES) delete c[`has_light_temperature_${key}`];
     }
+    if (c.has_light_intensity === false) delete c.has_light_intensity;
+  }
 
-    const areaSelect = root.getElementById("area-select");
-    const directName = root.getElementById("direct-name");
-    const entityFan = root.getElementById("entity-fan");
-    const entityLight = root.getElementById("entity-light");
+  _setArea(areaId, fanNumber) {
+    const area = areaId && this._hass.areas?.[areaId];
+    if (!area) return;
+    const { fanpyConfigs, setup, mode } = this._context();
+    const c = this._config;
+    const slug = this._slugify(area.name);
 
-    if (areaSelect) {
-      areaSelect.addEventListener("change", () => {
-        const areaId = areaSelect.value;
-        if (!areaId) return;
-        const area = hass.areas[areaId];
-        if (!area) return;
-        const slug = this._slugifyArea(area);
-        this._config.name = area.name.toUpperCase();
-        this._config.prefix = `ventilador_${slug}`;
-        this._dispatch();
-        this._render();
-      });
+    c.name = area.name.toUpperCase();
+    c.prefix = fanNumber > 1 ? `ventilador_${slug}_${fanNumber}` : `ventilador_${slug}`;
+    if (setup === "custom") return;
+
+    c.fan_number = fanNumber;
+    const fc = fanpyConfigs[slug]?.byNum?.[fanNumber];
+    const detected = fc?.fanpy_prefixes?.includes("fanpypro") ? "fanpypro" : "fanpy";
+    const direct = isFanpyDirectMode(mode);
+    // Keep the hybrid choice when only the room or fan changes.
+    if (!(mode === "fanpypro_hybrid" && detected === "fanpypro")) {
+      c.mode = `${detected}_${direct ? "direct" : "remote"}`;
     }
+    if (!direct || !fc) return;
 
-    if (directName) {
-      directName.addEventListener("change", () => {
-        const val = directName.value || "";
-        this._config.name = val || undefined;
-        if (val) {
-          const slug = val.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
-          this._config.prefix = `ventilador_${slug}`;
-        } else {
-          delete this._config.prefix;
-        }
-        this._dispatch();
-        this._render();
-      });
+    if (fc.entity_fan) c.entity_fan = fc.entity_fan;
+    else delete c.entity_fan;
+    if (fc.entity_light) {
+      c.entity_light = fc.entity_light;
+      c.has_light = true;
+    } else {
+      delete c.entity_light;
+      c.has_light = false;
     }
-
-    if (entityFan) {
-      entityFan.hass = hass;
-      entityFan.includeDomains = ["switch"];
-      entityFan.addEventListener("value-changed", (e) => {
-        this._config.entity_fan = e.detail.value || undefined;
-        this._dispatch();
-      });
-    }
-    if (entityLight) {
-      entityLight.hass = hass;
-      entityLight.includeDomains = ["light"];
-      entityLight.addEventListener("value-changed", (e) => {
-        this._config.entity_light = e.detail.value || undefined;
-        this._dispatch();
-      });
-    }
-
-    const cbLight = root.getElementById("tog-light");
-    const cbTemp = root.getElementById("tog-temp");
-    const cbTempCalida = root.getElementById("tog-temp-calida");
-    const cbTempNeutra = root.getElementById("tog-temp-neutra");
-    const cbTempFria = root.getElementById("tog-temp-fria");
-    const cbInt = root.getElementById("tog-int");
-    const cbResync = root.getElementById("tog-resync");
-    const cbResyncFan = root.getElementById("tog-resync-fan");
-    const cbRing = root.getElementById("tog-ring");
-    const cbAnim = root.getElementById("tog-anim");
-
-    const toggleLabel = (cb) => {
-      if (!cb) return;
-      const label = root.querySelector(`label[for="${cb.id}"]`);
-      if (!label) return;
-      label.classList.toggle("disabled", cb.disabled);
-    };
-
-    const syncSubToggles = () => {
-      const enabled = cbLight && cbLight.checked;
-      if (cbTemp) {
-        cbTemp.disabled = !enabled;
-        if (!enabled) cbTemp.checked = false;
-        toggleLabel(cbTemp);
-      }
-      const tempEnabled = cbTemp && cbTemp.checked;
-      if (cbTempCalida) {
-        cbTempCalida.disabled = !tempEnabled;
-        if (!tempEnabled) cbTempCalida.checked = false;
-        toggleLabel(cbTempCalida);
-      }
-      if (cbTempNeutra) {
-        cbTempNeutra.disabled = !tempEnabled;
-        if (!tempEnabled) cbTempNeutra.checked = false;
-        toggleLabel(cbTempNeutra);
-      }
-      if (cbTempFria) {
-        cbTempFria.disabled = !tempEnabled;
-        if (!tempEnabled) cbTempFria.checked = false;
-        toggleLabel(cbTempFria);
-      }
-      if (cbInt) {
-        cbInt.disabled = !enabled;
-        if (!enabled) cbInt.checked = false;
-        toggleLabel(cbInt);
-      }
-      if (cbResync) {
-        cbResync.disabled = !enabled;
-        if (!enabled) cbResync.checked = false;
-        toggleLabel(cbResync);
-      }
-    };
-
-    const syncAnimToggle = () => {
-      const enabled = cbRing && cbRing.checked;
-      if (cbAnim) {
-        cbAnim.disabled = !enabled;
-        if (!enabled) cbAnim.checked = false;
-        toggleLabel(cbAnim);
-      }
-    };
-
-    const cbTimer = root.getElementById("tog-timer");
-    const timerFields = root.getElementById("timer-fields");
-
-    const saveTimerLabels = () => {
-      const n = this._numTimers();
-      const defaultLabels = { 1: "1h", 2: "2h", 3: "4h" };
-      for (let i = 1; i <= n; i++) {
-        const labelEl = root.getElementById(`timer${i}-label`);
-        const entEl = root.getElementById(`timer${i}-entity`);
-        const labelKey = `timer${i}_label`;
-        const entKey = `timer${i}_entity`;
-        const defaultLabel = defaultLabels[i] || `${i}h`;
-        if (labelEl) {
-          const v = labelEl.value.trim();
-          if (v && v !== defaultLabel) this._config[labelKey] = v;
-          else delete this._config[labelKey];
-        }
-        if (entEl) {
-          const v = entEl.value.trim();
-          if (v) this._config[entKey] = v;
-          else delete this._config[entKey];
-        }
-      }
-      // Clean up any stale keys beyond current count
-      for (let i = n + 1; i <= 3; i++) {
-        delete this._config[`timer${i}_label`];
-        delete this._config[`timer${i}_entity`];
-      }
-      this._dispatch();
-    };
-
-    const saveToggles = () => {
-      if (cbLight) this._config.has_light = cbLight.checked;
-      if (cbTemp) this._config.has_light_temperature = cbLight.checked && cbTemp.checked;
-      if (cbTempCalida) this._config.has_light_temperature_calida = cbLight.checked && cbTemp && cbTemp.checked && cbTempCalida.checked;
-      if (cbTempNeutra) this._config.has_light_temperature_neutra = cbLight.checked && cbTemp && cbTemp.checked && cbTempNeutra.checked;
-      if (cbTempFria) this._config.has_light_temperature_fria = cbLight.checked && cbTemp && cbTemp.checked && cbTempFria.checked;
-      if (cbInt) this._config.has_light_intensity = cbLight.checked && cbInt.checked;
-      if (cbResync) this._config.has_light_resync = cbLight.checked && cbResync.checked;
-      if (cbResyncFan) this._config.has_fan_resync = cbResyncFan.checked;
-      if (cbRing) this._config.has_ring = cbRing.checked;
-      if (cbAnim) this._config.has_animation = cbRing.checked && cbAnim.checked;
-      if (cbTimer) {
-        this._config.has_timer = cbTimer.checked;
-        if (timerFields) timerFields.style.display = cbTimer.checked ? "" : "none";
-      }
-      this._dispatch();
-      const previewName = root.getElementById("preview-name");
-      if (previewName) previewName.textContent = this._config.name || "—";
-    };
-
-    if (cbLight) {
-      cbLight.addEventListener("change", () => {
-        syncSubToggles();
-        saveToggles();
-      });
-    }
-    if (cbTemp) {
-      cbTemp.addEventListener("change", () => {
-        syncSubToggles();
-        saveToggles();
-      });
-    }
-    if (cbTempCalida) cbTempCalida.addEventListener("change", saveToggles);
-    if (cbTempNeutra) cbTempNeutra.addEventListener("change", saveToggles);
-    if (cbTempFria) cbTempFria.addEventListener("change", saveToggles);
-    if (cbInt) cbInt.addEventListener("change", saveToggles);
-    if (cbResync) cbResync.addEventListener("change", saveToggles);
-    if (cbResyncFan) cbResyncFan.addEventListener("change", saveToggles);
-    if (cbRing) {
-      cbRing.addEventListener("change", () => {
-        syncAnimToggle();
-        saveToggles();
-      });
-    }
-    if (cbAnim) cbAnim.addEventListener("change", saveToggles);
-    if (cbTimer) cbTimer.addEventListener("change", saveToggles);
-    const n = this._numTimers();
-    for (let i = 1; i <= n; i++) {
-      const l = root.getElementById(`timer${i}-label`);
-      const e = root.getElementById(`timer${i}-entity`);
-      if (l) l.addEventListener("change", saveTimerLabels);
-      if (e) e.addEventListener("change", saveTimerLabels);
-    }
+    this._setTemperatures([]);
+    c.has_light_intensity = false;
   }
 }
 
