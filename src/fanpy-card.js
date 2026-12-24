@@ -15,8 +15,10 @@ const STYLE = `
     border: 1px solid var(--ha-card-border-color, rgba(0,0,0,0.04));
     transition: box-shadow var(--fc-transition);
   }
-  .fan-card:hover {
-    box-shadow: var(--ha-card-box-shadow-hover, 0 4px 12px rgba(0,0,0,0.12));
+  @media (hover: hover) {
+    .fan-card:hover {
+      box-shadow: var(--ha-card-box-shadow-hover, 0 4px 12px rgba(0,0,0,0.12));
+    }
   }
   .header {
     display: flex;
@@ -59,18 +61,22 @@ const STYLE = `
     transition: all var(--fc-transition);
     user-select: none;
   }
-  .power-btn:hover {
-    border-color: var(--primary-color, #03a9f4);
-    color: var(--primary-color, #03a9f4);
-    background: color-mix(in srgb, var(--primary-color, #03a9f4) 6%, transparent);
+  @media (hover: hover) {
+    .power-btn:hover {
+      border-color: var(--primary-color, #03a9f4);
+      color: var(--primary-color, #03a9f4);
+      background: color-mix(in srgb, var(--primary-color, #03a9f4) 6%, transparent);
+    }
   }
   .power-btn.on {
     border-color: var(--primary-color, #03a9f4);
     color: var(--primary-color, #03a9f4);
     background: color-mix(in srgb, var(--primary-color, #03a9f4) 10%, transparent);
   }
-  .power-btn.on:hover {
-    background: color-mix(in srgb, var(--primary-color, #03a9f4) 18%, transparent);
+  @media (hover: hover) {
+    .power-btn.on:hover {
+      background: color-mix(in srgb, var(--primary-color, #03a9f4) 18%, transparent);
+    }
   }
   .toggle-track {
     width: 30px;
@@ -218,9 +224,11 @@ const STYLE = `
     font-size: 13px;
     font-weight: 600;
   }
-  .ctrl:hover {
-    background: var(--primary-color, #03a9f4);
-    color: #fff;
+  @media (hover: hover) {
+    .ctrl:hover {
+      background: var(--primary-color, #03a9f4);
+      color: #fff;
+    }
   }
   .ctrl:active {
     transform: scale(0.94);
@@ -273,10 +281,12 @@ const STYLE = `
     transition: all var(--fc-transition);
     text-align: center;
   }
-  .timer-btn:hover {
-    border-color: var(--primary-color, #03a9f4);
-    color: var(--primary-color, #03a9f4);
-    background: color-mix(in srgb, var(--primary-color, #03a9f4) 6%, transparent);
+  @media (hover: hover) {
+    .timer-btn:hover {
+      border-color: var(--primary-color, #03a9f4);
+      color: var(--primary-color, #03a9f4);
+      background: color-mix(in srgb, var(--primary-color, #03a9f4) 6%, transparent);
+    }
   }
   .timer-btn.luz-active {
     background: var(--primary-color, #03a9f4);
@@ -301,6 +311,11 @@ const STYLE = `
     background: var(--divider-color, rgba(0,0,0,0.06));
     margin: 6px 0 10px;
   }
+  button,
+  .speed-ring,
+  [data-more-info] {
+    -webkit-tap-highlight-color: transparent;
+  }
   .empty-state {
     padding: 32px;
     text-align: center;
@@ -311,6 +326,33 @@ const STYLE = `
 
 // Blades are inside _buildRingSVG
 
+// Updates the existing DOM to match `next`, keeping the nodes that did not
+// change so taps, pointer capture and animations survive a re-render.
+function patchChildren(current, next) {
+  const nextNodes = Array.from(next.childNodes);
+  nextNodes.forEach((node, i) => {
+    const old = current.childNodes[i];
+    if (!old) {
+      current.appendChild(node);
+    } else if (old.nodeType !== node.nodeType || old.nodeName !== node.nodeName) {
+      current.replaceChild(node, old);
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      for (const { name } of Array.from(old.attributes)) {
+        if (!node.hasAttribute(name)) old.removeAttribute(name);
+      }
+      for (const { name, value } of Array.from(node.attributes)) {
+        if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+      }
+      patchChildren(old, node);
+    } else if (old.nodeValue !== node.nodeValue) {
+      old.nodeValue = node.nodeValue;
+    }
+  });
+  while (current.childNodes.length > nextNodes.length) {
+    current.removeChild(current.lastChild);
+  }
+}
+
 class FanpyCard extends HTMLElement {
   constructor() {
     super();
@@ -318,6 +360,10 @@ class FanpyCard extends HTMLElement {
     this._config = {};
     this._hass = null;
     this._timerCancelPending = new Set();
+    this._renderedSignature = null;
+    this._dragging = false;
+    this._boundRings = new WeakSet();
+    this.shadowRoot.addEventListener("click", (e) => this._handleClick(e));
   }
 
   static async getConfigElement() {
@@ -357,7 +403,32 @@ class FanpyCard extends HTMLElement {
         }
       }
     }
-    this._render();
+    this._renderIfChanged();
+  }
+
+  _signature() {
+    if (!this._hass) return "";
+    const prefix = this._config.prefix || `ventilador_${this._slugify(this._config.name)}`;
+    const entities = [
+      this._mapEntity("power_state"),
+      this._mapEntity("light_state"),
+      this._mapEntity("speed_state"),
+      `select.${this._entityPrefix()}_${prefix}_num_timers`,
+    ];
+    for (let i = 1; i <= Math.max(3, this._numTimers()); i++) {
+      entities.push(this._timerEntity(i));
+    }
+    return JSON.stringify([
+      this._hass.language,
+      entities.map((id) => {
+        const s = this._hass.states?.[id];
+        return s ? [s.state, s.attributes?.options] : null;
+      }),
+    ]);
+  }
+
+  _renderIfChanged() {
+    if (this._signature() !== this._renderedSignature) this._render();
   }
 
   _state(entity) {
@@ -653,33 +724,27 @@ class FanpyCard extends HTMLElement {
   }
 
   _render() {
-    const root = this.shadowRoot;
+    // A ring drag draws its own preview; it re-renders when it ends.
+    if (this._dragging) return;
+
     const config = this._config;
     const hass = this._hass;
+    this._renderedSignature = config && hass ? this._signature() : null;
 
-    if (!config) {
-      root.innerHTML = `<style>${STYLE}</style><div class="empty-state">${t(hass, "no_config")}</div>`;
-      return;
-    }
-    if (!hass) {
-      root.innerHTML = `<style>${STYLE}</style><div class="empty-state">${t(hass, "no_hass")}</div>`;
-      return;
-    }
-
-    const mode = this._mode();
+    const empty = (key) => `<div class="empty-state">${t(hass, key)}</div>`;
+    const mode = config ? this._mode() : null;
     const isDirect = mode === "direct" || mode === "fanpy_direct";
 
-    if (isDirect && !config.entity_fan) {
-      root.innerHTML = `<style>${STYLE}</style><div class="empty-state">${t(hass, "no_config")}</div>`;
-      return;
-    }
+    let body;
+    if (!config) body = empty("no_config");
+    else if (!hass) body = empty("no_hass");
+    else if (isDirect && !config.entity_fan) body = empty("no_config");
+    else if (!isDirect && !config.prefix) body = empty("no_config");
+    else body = this._fanHTML();
 
-    if (!isDirect && !config.prefix) {
-      root.innerHTML = `<style>${STYLE}</style><div class="empty-state">${t(hass, "no_config")}</div>`;
-      return;
-    }
-
-    root.innerHTML = `<style>${STYLE}</style>${this._fanHTML()}`;
+    const template = document.createElement("template");
+    template.innerHTML = `<style>${STYLE}</style>${body}`;
+    patchChildren(this.shadowRoot, template.content);
     this._bind();
   }
 
@@ -830,47 +895,41 @@ class FanpyCard extends HTMLElement {
   }
 
   _bind() {
-    const root = this.shadowRoot;
-    const card = root.querySelector(".fan-card");
-    if (!card) return;
-
-    for (const el of root.querySelectorAll("[data-cmd=ring]")) {
+    for (const el of this.shadowRoot.querySelectorAll("[data-cmd=ring]")) {
+      if (this._boundRings.has(el)) continue;
+      this._boundRings.add(el);
       this._initRingDrag(el);
     }
+  }
 
-    card.addEventListener("click", (e) => {
-      const infoEl = e.target.closest("[data-more-info]");
-      if (infoEl) {
-        const entityId = infoEl.dataset.moreInfo === "power"
-          ? this._mapEntity("power_moreinfo")
-          : this._mapEntity("light_moreinfo");
-        if (entityId) {
-          this.dispatchEvent(new CustomEvent("hass-more-info", {
-            detail: { entityId },
-            bubbles: true, composed: true,
-          }));
-        }
-        return;
+  _handleClick(e) {
+    const infoEl = e.target.closest("[data-more-info]");
+    if (infoEl) {
+      const entityId = infoEl.dataset.moreInfo === "power"
+        ? this._mapEntity("power_moreinfo")
+        : this._mapEntity("light_moreinfo");
+      if (entityId) {
+        this.dispatchEvent(new CustomEvent("hass-more-info", {
+          detail: { entityId },
+          bubbles: true, composed: true,
+        }));
       }
+      return;
+    }
 
-      const btn = e.target.closest("[data-cmd]");
-      if (!btn) return;
-      const cmd = btn.dataset.cmd;
-      const val = btn.dataset.val;
+    const btn = e.target.closest("[data-cmd]");
+    if (!btn) return;
+    const cmd = btn.dataset.cmd;
+    if (cmd === "ring") return;
+    this._execute(cmd, btn.dataset.val);
+  }
 
-      if (cmd === "ring") return;
-      if (cmd === "vel") { this._execute("vel", val); return; }
-
-      this._execute(cmd, val);
-    });
+  _numSpeeds() {
+    const options = this._hass?.states?.[this._mapEntity("speed_state")]?.attributes?.options;
+    return Array.isArray(options) ? options.length : 6;
   }
 
   _initRingDrag(ring) {
-    const velEntity = this._hass?.states?.[this._mapEntity("speed_state")];
-    const velOptions = velEntity?.attributes?.options;
-    const nv = Array.isArray(velOptions) ? velOptions.length : 6;
-    if (nv <= 1) return;
-
     const toRad = (d) => d * Math.PI / 180;
 
     const arc = (cx, cy, r, s, e) => {
@@ -879,6 +938,8 @@ class FanpyCard extends HTMLElement {
     };
 
     const getSpeed = (clientX, clientY) => {
+      const nv = this._numSpeeds();
+      if (nv <= 1) return -1;
       const rect = ring.getBoundingClientRect();
       const cx = rect.left + rect.width / 2;
       const cy = rect.top + rect.height / 2;
@@ -903,10 +964,7 @@ class FanpyCard extends HTMLElement {
       const numEl = svg.querySelector(".speed-num");
       if (!activeArc && !dot && !numEl) return;
 
-      const velEntity = this._hass?.states?.[this._mapEntity("speed_state")];
-      const velOptions = velEntity?.attributes?.options;
-      const nv = Array.isArray(velOptions) ? velOptions.length : 6;
-
+      const nv = this._numSpeeds();
       const prop = Math.max(0, Math.min(1, (targetVel - 1) / (nv - 1)));
       const actDeg = prop * 270;
 
@@ -933,8 +991,8 @@ class FanpyCard extends HTMLElement {
       const vel = getSpeed(e.clientX, e.clientY);
       if (vel < 0) return;
       ring.setPointerCapture(e.pointerId);
-      const restore = this._getActiveSpeed() || 1;
-      dragData = { restore };
+      dragData = { restore: this._getActiveSpeed() || 1 };
+      this._dragging = true;
       updateRing(vel);
     });
 
@@ -947,18 +1005,24 @@ class FanpyCard extends HTMLElement {
 
     ring.addEventListener("pointerup", (e) => {
       if (!dragData) return;
+      const { restore } = dragData;
+      dragData = null;
+      this._dragging = false;
       const vel = getSpeed(e.clientX, e.clientY);
       if (vel > 0) {
-        this._execute("vel", vel).catch(() => {
-          updateRing(dragData.restore);
-        });
+        // Keep the preview until the new state arrives.
+        this._execute("vel", vel)?.catch(() => updateRing(restore));
+        this._renderIfChanged();
+      } else {
+        this._render();
       }
-      dragData = null;
     });
 
     ring.addEventListener("pointercancel", () => {
-      if (dragData) updateRing(dragData.restore);
+      if (!dragData) return;
       dragData = null;
+      this._dragging = false;
+      this._render();
     });
   }
 }
