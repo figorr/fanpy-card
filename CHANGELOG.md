@@ -1,3 +1,15 @@
+# [3.5.0](https://github.com/figorr/fanpy-card/compare/v3.4.1...v3.5.0) (2026-12-24)
+
+
+### Bug Fixes
+
+* stop the card flickering and losing taps on state updates ([3216a4d](https://github.com/figorr/fanpy-card/commit/3216a4d498cbbf8bcea0ee6039a15f105db7d62b))
+
+
+### Features
+
+* redesign the card and the visual editor ([b7aa3f2](https://github.com/figorr/fanpy-card/commit/b7aa3f2263c8bcf2bf32f0032b4a6b5a9df47afe))
+
 ## [3.4.1](https://github.com/figorr/fanpy-card/compare/v3.4.0...v3.4.1) (2026-09-14)
 
 
