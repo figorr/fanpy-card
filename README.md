@@ -32,7 +32,7 @@ The card evolved to support multiple setups:
 - ✅ **Optional SVG speed ring** with drag interaction — change speed by sliding on the ring arc
 - ✅ **Speed buttons synchronized with the ring** — tap for quick speed selection; the selected speed stays visible when the fan is off
 - ✅ Spinning fan animation with speed-dependent rotation, optional (`has_animation`)
-- ✅ **Timer section** — up to 3 configurable timer buttons with editable labels. Uses native `timer.start`/`timer.cancel` services. Pressing the running timer cancels it and turns the fan off; pressing another one switches timers. Button count dynamically read from `select.fanpypro_<prefix>_num_timers` (set via the integration config flow).
+- ✅ **Timer section** — up to 3 configurable timer buttons with editable labels. Uses native `timer.start`/`timer.cancel` services. Pressing the running timer cancels it and turns the fan off; pressing another one switches timers. While a timer is active, its remaining time is shown in the timer header (`58:12`, or `1:23:45` from one hour on) and hidden when it ends or is cancelled. Button count dynamically read from `select.fanpypro_<prefix>_num_timers` (set via the integration config flow).
 - ✅ **Light resync button** (Fanpy PRO Remote / Hybrid only) — a `button.fanpypro_{prefix}_resync_luz` button that toggles the light entity state in HA without sending any RF command. Useful when the physical remote was used during a restart, causing the light entity state to desync. Enable via the *Resincronización* toggle (only visible when *Has light* is on and mode is Fanpy PRO Remote or Hybrid).
 - ✅ **Rollback** on failed commands — ring returns to previous position if the service/script call fails
 - ✅ **Entity validation** before calling services — rejects non-existent entities immediately
@@ -729,7 +729,7 @@ When a timer finishes naturally (countdown reaches zero), or is cancelled (from 
 > ```
 > Create one automation per timer entity. This is not needed for Fanpy modes — the integration handles it automatically.
 
-Timers are HA entities and keep counting on the server when the browser or mobile app is closed. Each fan only reacts to its own timers, so `ventilador_salon` ignores the timers of `ventilador_salon_2`. If `timer1_entity` is not set, the card uses `timer.{prefix}_timer_1`.
+The remaining-time counter is calculated from the timer's `finishes_at` attribute, so it stays accurate after the phone sleeps or the app returns from the background; it only updates that text and never re-renders the card. Timers are HA entities and keep counting on the server when the browser or mobile app is closed. Each fan only reacts to its own timers, so `ventilador_salon` ignores the timers of `ventilador_salon_2`. If `timer1_entity` is not set, the card uses `timer.{prefix}_timer_1`.
 - Sections can be hidden via toggle switches in the editor or YAML options.
 
   - **Card example**

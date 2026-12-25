@@ -226,6 +226,12 @@ const STYLE = `
     color: var(--fc-muted);
     --mdc-icon-size: 18px;
   }
+  .countdown {
+    margin-left: auto;
+    color: var(--fc-primary);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
   .chips {
     display: flex;
     gap: 6px;
@@ -320,7 +326,16 @@ class FanpyCard extends HTMLElement {
     this._renderedSignature = null;
     this._dragging = false;
     this._boundRings = new WeakSet();
+    this._countdownTimer = null;
     this.shadowRoot.addEventListener("click", (e) => this._handleClick(e));
+  }
+
+  connectedCallback() {
+    this._syncCountdown();
+  }
+
+  disconnectedCallback() {
+    this._stopCountdown();
   }
 
   static async getConfigElement() {
@@ -373,7 +388,7 @@ class FanpyCard extends HTMLElement {
       this._hass.language,
       entities.map((id) => {
         const s = this._hass.states?.[id];
-        return s ? [s.state, s.attributes?.options] : null;
+        return s ? [s.state, s.attributes?.options, s.attributes?.finishes_at] : null;
       }),
     ]);
   }
@@ -594,6 +609,46 @@ class FanpyCard extends HTMLElement {
     return this._hass?.states?.[entity]?.state === "active";
   }
 
+  _formatCountdown(totalSeconds) {
+    const s = Math.max(0, Math.floor(totalSeconds));
+    const hours = Math.floor(s / 3600);
+    const minutes = Math.floor((s % 3600) / 60);
+    const seconds = String(s % 60).padStart(2, "0");
+    return hours > 0
+      ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+      : `${minutes}:${seconds}`;
+  }
+
+  _stopCountdown() {
+    if (this._countdownTimer !== null) {
+      clearInterval(this._countdownTimer);
+      this._countdownTimer = null;
+    }
+  }
+
+  // Only touches the countdown text each tick, never re-renders the card.
+  _syncCountdown() {
+    this._stopCountdown();
+    const el = this.shadowRoot.querySelector("[data-countdown]");
+    if (!el || !this._hass) return;
+    const numTimers = this._config.has_timer !== false ? this._numTimers() : 0;
+    let end = NaN;
+    for (let i = 1; i <= numTimers; i++) {
+      const state = this._hass.states?.[this._timerEntity(i)];
+      if (state?.state === "active") {
+        end = Date.parse(state.attributes?.finishes_at);
+        break;
+      }
+    }
+    if (!Number.isFinite(end)) return;
+    const update = () => {
+      const text = this._formatCountdown(Math.ceil((end - Date.now()) / 1000));
+      if (el.textContent !== text) el.textContent = text;
+    };
+    update();
+    this._countdownTimer = setInterval(update, 250);
+  }
+
   _autoPowerOff() {
     // The integration may already have turned it off.
     if (this._state(this._mapEntity("power_state")) !== "on") return;
@@ -676,6 +731,7 @@ class FanpyCard extends HTMLElement {
     template.innerHTML = `<style>${STYLE}</style>${body}`;
     patchChildren(this.shadowRoot, template.content);
     this._bind();
+    this._syncCountdown();
   }
 
   _fanHTML() {
@@ -774,6 +830,7 @@ class FanpyCard extends HTMLElement {
           <div class="label">
             <ha-icon icon="mdi:timer-outline"></ha-icon>
             <span>${running ? `${L("timer_activo")}: ${running.label}` : L("timer")}</span>
+            ${running ? `<span class="countdown" data-countdown></span>` : ""}
           </div>
           <div class="chips">
             ${timers.map((timer) => `<button class="${timer.running ? "sel" : ""}" data-cmd="timer" data-val="${timer.n}"><span>${timer.label}</span></button>`).join("")}
