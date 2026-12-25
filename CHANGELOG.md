@@ -1,3 +1,10 @@
+# [3.6.0](https://github.com/figorr/fanpy-card/compare/v3.5.0...v3.6.0) (2026-12-25)
+
+
+### Features
+
+* show a countdown while a timer is active ([c721475](https://github.com/figorr/fanpy-card/commit/c72147584de9d2c8277af5fa4283cf1cf866e3b1))
+
 # [3.5.0](https://github.com/figorr/fanpy-card/compare/v3.4.1...v3.5.0) (2026-12-24)
 
 
