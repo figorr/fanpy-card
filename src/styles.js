@@ -295,9 +295,9 @@ export const CARD_CSS = `
     transition: stroke .25s;
   }
   .gauge-wrap text { font-weight: 700; text-anchor: middle; }
-  .gauge-wrap .speed-num { fill: var(--fc-text); font-size: 62px; letter-spacing: -2px; }
-  .gauge-wrap .speed-label-ring { fill: var(--fc-muted); font-size: 17px; letter-spacing: .08em; text-transform: uppercase; }
-  .gauge-wrap .speed-label-ring.solo { font-size: 26px; letter-spacing: .06em; }
+  .gauge-wrap .speed-num { fill: var(--fc-text); font-size: 86px; letter-spacing: -3px; }
+  .gauge-wrap .speed-label-ring { fill: var(--fc-muted); font-size: 24px; letter-spacing: .07em; text-transform: uppercase; }
+  .gauge-wrap .speed-label-ring.solo { font-size: 32px; letter-spacing: .05em; }
   .gauge-wrap .speed-label-ring.solo-on { fill: var(--fc-accent); }
   .power-off .gauge-wrap:not(.preview) .arc-active { stroke: var(--fc-off); opacity: .35; filter: none; }
   .power-off .gauge-wrap:not(.preview) .arc-dot { stroke: var(--fc-off); }

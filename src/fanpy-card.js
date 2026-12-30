@@ -425,10 +425,10 @@ class FanpyCard extends HTMLElement {
       <path class="arc-active" d="${this._ringArc(135, end)}"/>
       <circle class="arc-dot" cx="${x}" cy="${y}" r="9"/>
       ${showText ? `
-      <text x="160" y="168" class="speed-num">${activeVel}</text>
-      <text x="160" y="196" class="speed-label-ring">${this._esc(t(this._hass, isOn ? "velocidad" : "off"))}</text>
+      <text x="160" y="172" class="speed-num">${activeVel}</text>
+      <text x="160" y="210" class="speed-label-ring">${this._esc(t(this._hass, isOn ? "velocidad" : "off"))}</text>
       ` : `
-      <text x="160" y="172" class="speed-label-ring solo${isOn ? " solo-on" : ""}">${solo}</text>
+      <text x="160" y="174" class="speed-label-ring solo${isOn ? " solo-on" : ""}">${solo}</text>
       `}
     </svg>`;
   }
