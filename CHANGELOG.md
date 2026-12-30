@@ -1,3 +1,10 @@
+## [3.7.1](https://github.com/figorr/fanpy-card/compare/v3.7.0...v3.7.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* increase speed ring text size for readability ([2e89793](https://github.com/figorr/fanpy-card/commit/2e89793c1648c199f03b08a813c08eed730c074c))
+
 # [3.7.0](https://github.com/figorr/fanpy-card/compare/v3.6.0...v3.7.0) (2026-12-30)
 
 
