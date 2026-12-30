@@ -163,43 +163,37 @@ export const CARD_CSS = `
   .plug-text { display: flex; flex-direction: column; gap: 1px; flex: 1; min-width: 0; }
   .plug-name { font-size: 13.5px; font-weight: 600; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .plug-desc { font-size: 11px; line-height: 1.35; color: var(--fc-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .plug-toggle {
+  .power-btn {
     display: grid;
     place-items: center;
     flex: none;
-    width: 46px;
-    height: 40px;
+    width: 42px;
+    height: 42px;
     padding: 0;
     border: 0;
-    border-radius: 11px;
-    background: transparent;
-    transition: background .2s, transform .08s;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--fc-text) 8%, transparent);
+    color: var(--fc-muted);
+    transition: background .2s, color .2s, box-shadow .2s, filter .2s, transform .08s;
+    --mdc-icon-size: 22px;
   }
-  .plug-toggle:hover:not(:disabled) { background: color-mix(in srgb, var(--tone) 10%, transparent); }
-  .plug-toggle:active:not(:disabled) { transform: scale(.96); }
-  .plug-toggle:disabled { opacity: .5; }
-  .mini-switch {
-    position: relative;
-    flex: none;
-    width: 34px;
-    height: 20px;
-    border-radius: 999px;
-    background: var(--fc-fill-strong);
-    transition: background .2s;
+  .power-btn:hover:not(:disabled):not(.active) {
+    background: color-mix(in srgb, var(--fc-text) 14%, transparent);
+    color: var(--fc-text);
   }
-  .mini-knob {
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    background: var(--fc-card);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, .3);
-    transition: transform .22s cubic-bezier(.3, 1.4, .5, 1), background .2s;
+  .power-btn:active:not(:disabled) { transform: scale(.94); }
+  .power-btn:disabled { opacity: .5; }
+  .power-btn.active {
+    color: #fff;
+    background: linear-gradient(135deg, #06b6d4, #0ea5e9 55%, #3b82f6);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--fc-blue) 38%, transparent);
   }
-  .plug.on .mini-switch { background: var(--tone); }
-  .plug.on .mini-knob { transform: translateX(14px); background: #fff; }
+  .power-btn.active.light {
+    color: #3b2500;
+    background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    box-shadow: 0 4px 12px color-mix(in srgb, var(--fc-amber) 38%, transparent);
+  }
+  .power-btn.active:hover:not(:disabled) { filter: brightness(1.06); }
 
   /* Layout ----------------------------------------------------------------- */
   .layout { display: flex; flex-direction: column; gap: 16px; margin-top: 16px; }
@@ -444,7 +438,7 @@ export const CARD_CSS = `
     .gauge-wrap { width: 164px; height: 164px; }
     .title { font-size: 16px; }
     .seg { height: 30px; font-size: 12px; }
-    .plug-toggle { width: 42px; }
+    .power-btn { width: 40px; height: 40px; }
   }
 
   @keyframes fc-pulse {

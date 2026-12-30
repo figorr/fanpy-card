@@ -530,8 +530,8 @@ class FanpyCard extends HTMLElement {
           <span class="plug-desc">${L(isOn ? "encendido" : "apagado")}</span>
         </span>
       </button>
-      <button type="button" class="plug-toggle" role="switch" aria-checked="${isOn}" data-cmd="power" aria-label="${L("ventilator")}">
-        <span class="mini-switch" aria-hidden="true"><span class="mini-knob"></span></span>
+      <button type="button" class="power-btn${isOn ? " active" : ""}" data-cmd="power" aria-pressed="${isOn}" aria-label="${L("ventilator")}">
+        <ha-icon icon="mdi:power"></ha-icon>
       </button>
     </div>`;
 
@@ -554,8 +554,8 @@ class FanpyCard extends HTMLElement {
               <span class="plug-desc">${L(luzOn ? "encendida" : "apagada")}</span>
             </span>
           </button>
-          <button type="button" class="plug-toggle" role="switch" aria-checked="${luzOn}" data-cmd="luz" aria-label="${L("luz")}">
-            <span class="mini-switch" aria-hidden="true"><span class="mini-knob"></span></span>
+          <button type="button" class="power-btn light${luzOn ? " active" : ""}" data-cmd="luz" aria-pressed="${luzOn}" aria-label="${L("luz")}">
+            <ha-icon icon="mdi:power"></ha-icon>
           </button>
         </div>
         ${temps.length ? `<div class="segmented actions" role="group" aria-label="${L("temperatura")}">
