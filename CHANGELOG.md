@@ -1,3 +1,11 @@
+# [3.7.0](https://github.com/figorr/fanpy-card/compare/v3.6.0...v3.7.0) (2026-12-30)
+
+
+### Features
+
+* align card design with the rest of the card family ([8dd1abb](https://github.com/figorr/fanpy-card/commit/8dd1abb14e41a259ff6b3ac4175a5881c1f74ad4))
+* use illuminated power buttons for fan and light ([aef5bf0](https://github.com/figorr/fanpy-card/commit/aef5bf029a5cb718622082c30b430cd81f4c928d))
+
 # [3.6.0](https://github.com/figorr/fanpy-card/compare/v3.5.0...v3.6.0) (2026-12-25)
 
 
