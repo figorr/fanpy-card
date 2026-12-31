@@ -1,3 +1,10 @@
+## [3.7.3](https://github.com/figorr/fanpy-card/compare/v3.7.2...v3.7.3) (2026-12-31)
+
+
+### Bug Fixes
+
+* make header status pill informative only ([92ebaa2](https://github.com/figorr/fanpy-card/commit/92ebaa2db608ef1e297aeeb564fdfa028a02368e))
+
 ## [3.7.2](https://github.com/figorr/fanpy-card/compare/v3.7.1...v3.7.2) (2026-12-31)
 
 
