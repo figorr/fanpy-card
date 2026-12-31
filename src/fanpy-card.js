@@ -516,10 +516,10 @@ class FanpyCard extends HTMLElement {
           <div class="subtitle">${subtitleParts.join(" · ")}</div>
         </div>
       </div>
-      <button type="button" class="status entity-link tone-${isOn ? "green" : "grey"}${isOn ? " on" : ""}" data-more-info="power" aria-label="${L("more_info")}">
+      <span class="status tone-${isOn ? "green" : "grey"}${isOn ? " on" : ""}">
         <span class="status-dot"></span>
         <span>${L(isOn ? "en_marcha" : "apagado")}</span>
-      </button>
+      </span>
     </header>`;
 
     const fanPlug = `<div class="plug tone-blue fan-plug${isOn ? " on" : ""}">
