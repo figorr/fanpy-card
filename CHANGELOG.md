@@ -1,3 +1,10 @@
+## [3.7.2](https://github.com/figorr/fanpy-card/compare/v3.7.1...v3.7.2) (2026-12-31)
+
+
+### Bug Fixes
+
+* color-code light temperature icons ([f7a8705](https://github.com/figorr/fanpy-card/commit/f7a8705c2c4f310344424cb78aff26ec6eb4fbd4))
+
 ## [3.7.1](https://github.com/figorr/fanpy-card/compare/v3.7.0...v3.7.1) (2026-12-30)
 
 
