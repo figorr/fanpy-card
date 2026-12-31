@@ -351,7 +351,9 @@ export const CARD_CSS = `
   .segmented.actions .seg { color: var(--fc-text); }
   .segmented.actions .seg:hover:not(:disabled) { background: var(--fc-fill); }
   .segmented.actions .seg:active:not(:disabled) { background: var(--fc-fill-strong); }
-  .segmented.actions ha-icon { color: var(--fc-accent); }
+  .segmented.actions .seg.temp-fria ha-icon { color: var(--fc-accent); }
+  .segmented.actions .seg.temp-neutra ha-icon { color: color-mix(in oklab, var(--fc-grey) 76%, var(--fc-text)); }
+  .segmented.actions .seg.temp-calida ha-icon { color: var(--fc-amber); }
 
   /* Light ------------------------------------------------------------------ */
   .light-body { display: flex; flex-direction: column; gap: 8px; }

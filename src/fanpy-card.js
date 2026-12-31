@@ -559,7 +559,7 @@ class FanpyCard extends HTMLElement {
           </button>
         </div>
         ${temps.length ? `<div class="segmented actions" role="group" aria-label="${L("temperatura")}">
-          ${temps.map(([cmd, key, icon]) => `<button type="button" class="seg" data-cmd="${cmd}"><ha-icon icon="${icon}"></ha-icon><span>${L(key)}</span></button>`).join("")}
+          ${temps.map(([cmd, key, icon]) => `<button type="button" class="seg temp-${key}" data-cmd="${cmd}"><ha-icon icon="${icon}"></ha-icon><span>${L(key)}</span></button>`).join("")}
         </div>` : ""}
         ${hasInt ? `<div class="stepper">
           <span class="plug-icon"><ha-icon icon="mdi:brightness-6"></ha-icon></span>
